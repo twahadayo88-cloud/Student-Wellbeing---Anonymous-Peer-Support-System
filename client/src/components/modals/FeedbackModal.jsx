@@ -45,7 +45,7 @@ export default function FeedbackModal({ isOpen, onClose, peerAnonymousId, conver
       >
         {!submitted ? (
           <>
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-pink-500/20 via-red-500/15 to-amber-500/20 border border-pink-500/30 flex items-center justify-center p-2 mx-auto mb-3 shadow-md shadow-pink-500/20">
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-eucalyptus-500/20 via-mist-500/15 to-mist-500/20 border border-eucalyptus-500/30 flex items-center justify-center p-2 mx-auto mb-3 shadow-md shadow-eucalyptus-500/20">
               {dicebearUrl ? (
                 <img src={dicebearUrl} alt={peerAnonymousId} className="w-full h-full object-cover" />
               ) : (
@@ -70,8 +70,8 @@ export default function FeedbackModal({ isOpen, onClose, peerAnonymousId, conver
                   <Star 
                     className={`w-7 h-7 transition-all ${
                       rating >= star 
-                        ? 'text-amber-400 fill-amber-400 drop-shadow-md' 
-                        : 'text-slate-300 dark:text-slate-700 hover:text-amber-300'
+                        ? 'text-mist-600 fill-mist-500 drop-shadow-md'
+                        : 'text-slate-300 dark:text-slate-700 hover:text-mist-400'
                     }`} 
                   />
                 </button>
@@ -101,7 +101,7 @@ export default function FeedbackModal({ isOpen, onClose, peerAnonymousId, conver
             animate={{ opacity: 1, scale: 1 }}
             className="py-6"
           >
-            <div className="w-14 h-14 bg-emerald-500/15 border border-emerald-500/30 rounded-2xl flex items-center justify-center mx-auto mb-3 text-emerald-500 shadow-md shadow-emerald-500/20">
+            <div className="w-14 h-14 bg-eucalyptus-500/15 border border-eucalyptus-500/30 rounded-2xl flex items-center justify-center mx-auto mb-3 text-eucalyptus-600 shadow-md shadow-eucalyptus-500/20">
               <svg className="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
               </svg>

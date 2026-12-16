@@ -24,8 +24,11 @@ const AcademicBoard = () => {
   const [selectedRequest, setSelectedRequest] = useState(null);
   const [activeTab, setActiveTab] = useState('board');
   const [filterSubject, setFilterSubject] = useState('');
+  const [searchText, setSearchText] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isHelper, setIsHelper] = useState(false);
+  const [myRequests, setMyRequests] = useState([]);
+  const [appealReasons, setAppealReasons] = useState({});
 
   const subjects = [
     'Computer Science', 'Mathematics', 'Physics', 'Biology',
@@ -34,6 +37,9 @@ const AcademicBoard = () => {
 
   useEffect(() => {
     fetchRequests();
+    if (user?.role === 'student') {
+      fetchMyRequests();
+    }
     if (user?.role === 'faculty') {
       fetchTrends();
     }
@@ -66,12 +72,15 @@ const AcademicBoard = () => {
       socket.off('academic:requests_refresh', onRequestsRefresh);
       socket.off('academic:error', onAcademicError);
     };
-  }, [user, socket]);
+  }, [user, socket, filterSubject]);
 
   const fetchRequests = async () => {
     try {
       setIsLoading(true);
-      const res = await api.get('/academic/requests', { params: { subject: filterSubject } });
+      const params = {};
+      if (filterSubject) params.subject = filterSubject;
+      if (searchText.trim()) params.search = searchText.trim();
+      const res = await api.get('/academic/requests', { params });
       setRequests(res.data.data);
     } catch (err) {
       toast.error('Failed to load requests');
@@ -86,6 +95,31 @@ const AcademicBoard = () => {
       setTrends(res.data.data);
     } catch (err) {
       console.error(err);
+    }
+  };
+
+  const fetchMyRequests = async () => {
+    try {
+      const res = await api.get('/academic/requests/my');
+      setMyRequests(res.data.data || []);
+    } catch {
+      // Non-fatal
+    }
+  };
+
+  const handleAppeal = async (requestId) => {
+    const reason = (appealReasons[requestId] || '').trim();
+    if (reason.length < 5) {
+      toast.error('Please enter an appeal reason (at least 5 characters).');
+      return;
+    }
+    try {
+      await api.post(`/academic/requests/${requestId}/appeal`, { reason });
+      toast.success('Appeal submitted for review.');
+      setAppealReasons((prev) => ({ ...prev, [requestId]: '' }));
+      fetchMyRequests();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not submit appeal.');
     }
   };
 
@@ -145,7 +179,7 @@ const AcademicBoard = () => {
             <span className="flex items-center">
               <div
                 className="w-10 h-10 rounded-xl mr-3 flex items-center justify-center text-white shadow-md shadow-pink-500/20 shrink-0"
-                style={{ background: 'linear-gradient(135deg, #ec4899, #ef4444, #f59e0b)' }}
+                style={{ background: 'linear-gradient(135deg, #6c7a89, #596674, #414c57)' }}
               >
                 <GraduationCap className="w-6 h-6" />
               </div>
@@ -181,6 +215,31 @@ const AcademicBoard = () => {
                 </div>
               )}
 
+              {user?.role === 'student' && (
+                <div className="flex bg-slate-100/80 dark:bg-white/[0.04] border border-slate-200/60 dark:border-white/10 rounded-xl p-1">
+                  <button
+                    onClick={() => setActiveTab('board')}
+                    className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+                      activeTab === 'board'
+                        ? 'btn-primary text-white'
+                        : 'text-slate-500 hover:text-slate-800 dark:hover:text-white'
+                    }`}
+                  >
+                    Board
+                  </button>
+                  <button
+                    onClick={() => { setActiveTab('mine'); fetchMyRequests(); }}
+                    className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+                      activeTab === 'mine'
+                        ? 'btn-primary text-white'
+                        : 'text-slate-500 hover:text-slate-800 dark:hover:text-white'
+                    }`}
+                  >
+                    My Requests
+                  </button>
+                </div>
+              )}
+
               {user?.role !== 'faculty' && (
                 <button
                   onClick={() => setIsModalOpen(true)}
@@ -203,9 +262,10 @@ const AcademicBoard = () => {
                   <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                   <input
                     type="text"
-                    placeholder="Search subject..."
+                    placeholder="Search by keyword..."
                     className="input-field pl-9 py-2 text-xs w-full md:w-64"
-                    onChange={(e) => setFilterSubject(e.target.value)}
+                    value={searchText}
+                    onChange={(e) => setSearchText(e.target.value)}
                     onKeyPress={(e) => e.key === 'Enter' && fetchRequests()}
                   />
                 </div>
@@ -229,7 +289,7 @@ const AcademicBoard = () => {
                     <span>Become a Helper</span>
                   </button>
                 ) : (
-                  <div className="flex items-center space-x-2 text-emerald-500 bg-emerald-500/10 border border-emerald-500/20 px-3.5 py-1.5 rounded-xl">
+                  <div className="flex items-center space-x-2 text-eucalyptus-600 bg-eucalyptus-500/10 border border-eucalyptus-500/20 px-3.5 py-1.5 rounded-xl">
                     <CheckCircle className="w-4 h-4" />
                     <span className="text-xs font-bold uppercase tracking-wide">Active Helper</span>
                   </div>
@@ -264,6 +324,61 @@ const AcademicBoard = () => {
               </div>
             )}
           </>
+        ) : activeTab === 'mine' ? (
+          <div className="space-y-4">
+            {myRequests.length === 0 ? (
+              <div className="text-center py-16 glass-card rounded-3xl border border-white/10">
+                <BookOpen className="w-12 h-12 text-pink-500/40 mx-auto mb-3" />
+                <h3 className="text-base font-bold text-slate-700 dark:text-slate-200">No requests submitted yet</h3>
+              </div>
+            ) : (
+              myRequests.map((req) => (
+                <div key={req.id} className="glass-card rounded-2xl p-5 border border-slate-200/70 dark:border-white/10 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="text-xs font-mono text-pink-500 font-bold">{req.subject}</span>
+                      <h3 className="text-base font-bold text-slate-900 dark:text-white">{req.title}</h3>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="px-2.5 py-1 rounded-full text-xs font-mono bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 capitalize">
+                        {req.status}
+                      </span>
+                      {req.ai_moderation_status && req.ai_moderation_status !== 'clean' && (
+                        <span className="px-2.5 py-1 rounded-full text-xs font-mono bg-mist-500/10 text-mist-700 dark:text-mist-300">
+                          Moderation: {req.ai_moderation_status}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">{req.description}</p>
+                  {req.ai_moderation_reason && (
+                    <p className="text-xs text-mist-700 dark:text-mist-300">Reason: {req.ai_moderation_reason}</p>
+                  )}
+                  {(req.ai_moderation_status === 'hold' || req.ai_moderation_status === 'rejected') && req.appeal_status === 'none' && (
+                    <div className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-slate-100 dark:border-white/5">
+                      <input
+                        type="text"
+                        value={appealReasons[req.id] || ''}
+                        onChange={(e) => setAppealReasons((prev) => ({ ...prev, [req.id]: e.target.value }))}
+                        placeholder="Appeal reason (min 5 characters)..."
+                        className="input-field flex-1 text-xs py-2"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleAppeal(req.id)}
+                        className="btn-primary px-4 py-2 text-xs font-bold rounded-xl"
+                      >
+                        Submit Appeal
+                      </button>
+                    </div>
+                  )}
+                  {req.appeal_status && req.appeal_status !== 'none' && (
+                    <p className="text-xs font-mono text-slate-500">Appeal status: {req.appeal_status}</p>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
         ) : (
           <FacultyTrends data={trends} />
         )}

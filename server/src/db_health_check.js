@@ -26,7 +26,7 @@ async function runHealthCheck() {
     const existingTables = tablesData.map(t => Object.values(t)[0]);
 
     console.log('📋 TABLE CHECK:');
-    let missingTables = [];
+    const missingTables = [];
     for (const table of REQUIRED_TABLES) {
       if (existingTables.includes(table)) {
         console.log(`  [OK] ${table} exists`);
@@ -64,7 +64,7 @@ async function runHealthCheck() {
       const [cols] = await connection.query('SHOW COLUMNS FROM profiles');
       const colNames = cols.map(c => c.Field);
       
-      let missingCols = [];
+      const missingCols = [];
       for (const col of requiredProfileCols) {
         if (!colNames.includes(col)) {
            missingCols.push(col);

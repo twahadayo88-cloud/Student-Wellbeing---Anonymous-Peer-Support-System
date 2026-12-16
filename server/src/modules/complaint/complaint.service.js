@@ -7,7 +7,7 @@
  *
  * Constraints:
  *  - Student-to-student complaints only.
- *  - No SOS, no counselor alerts, no emergency routing of any kind.
+ *  - No emergency dispatch, no crisis routing of any kind.
  *  - Abuse-detection runs at submission to raise priority — it never auto-escalates.
  *  - Audit trail is append-only and readable only by Admin/Super Admin.
  *  - Identity-reveal requires Higher Authority + justification + secondary approval.
@@ -29,17 +29,37 @@ const COMPLAINT_CATEGORIES = [
 /**
  * Create a new complaint.
  * @param {number} reporterId  - authenticated student's user_id
- * @param {number} reportedId  - the peer being reported
+ * @param {number|null} reportedId  - the peer being reported (or null for content reports)
  * @param {string} category    - one of COMPLAINT_CATEGORIES
  * @param {string} reason      - free-text description
- * @param {boolean} isFlagged  - set to true if abuse-detection flagged the text
- * @returns {number} insertId
+ * @param {string|null} evidenceRef - optional message/post reference
+ * @param {boolean|object} safetyInput - boolean isFlagged or { isFlagged, priority, severity, matchedTerms }
+ * @returns {Promise<number>} insertId
  */
-async function createComplaint(reporterId, reportedId, category, reason, evidenceRef, isFlagged) {
-  const priority = isFlagged ? 'high' : 'normal';
+async function createComplaint(reporterId, reportedId, category, reason, evidenceRef, safetyInput) {
+  const safety = typeof safetyInput === 'object' && safetyInput !== null
+    ? {
+        isFlagged: Boolean(safetyInput.isFlagged),
+        priority: safetyInput.priority === 'high' || safetyInput.severity === 'high' ? 'high' : 'normal',
+        severity: safetyInput.severity || (safetyInput.isFlagged ? 'high' : 'low'),
+        matchedTerms: Array.isArray(safetyInput.matchedTerms) ? safetyInput.matchedTerms : [],
+      }
+    : {
+        isFlagged: Boolean(safetyInput),
+        priority: safetyInput ? 'high' : 'normal',
+        severity: safetyInput ? 'high' : 'low',
+        matchedTerms: [],
+      };
+  const { isFlagged, priority } = safety;
+
   return _withTransaction(async connection => {
     const [facultyRows] = await connection.query(
-      "SELECT id FROM users WHERE role = 'faculty' ORDER BY id FOR UPDATE"
+      `SELECT id FROM users
+       WHERE role = 'faculty'
+         AND COALESCE(is_deleted, 0) = 0
+         AND COALESCE(is_locked, 0) = 0
+         AND deletion_scheduled_at IS NULL
+       ORDER BY id FOR UPDATE`
     );
     if (!facultyRows.length) {
       throw new AppError('No faculty reviewer is available to receive this complaint.', 503);
@@ -68,14 +88,31 @@ async function createComplaint(reporterId, reportedId, category, reason, evidenc
       [reporterId, reportedId, category, reason, evidenceRef, isFlagged ? 1 : 0, priority, assignedFacultyId]
     );
 
+    if (isFlagged) {
+      const [[profile]] = await connection.query(
+        'SELECT anonymous_id FROM profiles WHERE user_id = ?',
+        [reporterId]
+      );
+      await connection.query(
+        `INSERT INTO moderation_queue
+           (content_type, content_id, content_text, user_id, anonymous_id, ai_severity, ai_reason)
+         VALUES ('complaint', ?, ?, ?, ?, ?, ?)`,
+        [result.insertId, reason, reporterId, profile?.anonymous_id || null, safety.severity.toUpperCase(), safety.matchedTerms.join(', ')]
+      );
+    }
+
     await _appendAudit(result.insertId, reporterId, 'COMPLAINT_SUBMITTED', {
       category,
       priority,
       is_flagged: isFlagged,
+      safety_severity: safety.severity,
+      matched_terms_count: safety.matchedTerms.length,
+      evidence_ref: evidenceRef || null,
     }, connection);
     await _appendAudit(result.insertId, assignedFacultyId, 'COMPLAINT_ASSIGNED', {
       faculty_id: assignedFacultyId,
       assignment: 'least_active_reviewer',
+      level: 1,
     }, connection);
 
     return result.insertId;
@@ -89,7 +126,7 @@ async function createComplaint(reporterId, reportedId, category, reason, evidenc
  */
 async function getComplaintsForFaculty(facultyId) {
   const [rows] = await query(
-    `SELECT r.id, r.category, r.reason, r.evidence_ref, r.status, r.priority, r.is_flagged,
+    `SELECT r.id, r.category, r.reason, r.evidence_ref, r.status, r.level, r.priority, r.is_flagged,
             r.created_at, r.faculty_note,
             p_reporter.anonymous_id AS reporter_anonymous_id,
             p_reported.anonymous_id AS reported_anonymous_id
@@ -98,7 +135,7 @@ async function getComplaintsForFaculty(facultyId) {
      LEFT JOIN profiles p_reported ON r.reported_id = p_reported.user_id
      WHERE r.assigned_to = ? AND r.level = 1
        AND r.status IN ('under_review', 'open')
-     ORDER BY r.is_flagged DESC, r.created_at DESC`,
+     ORDER BY (r.priority = 'high') DESC, r.is_flagged DESC, r.created_at DESC`,
     [facultyId]
   );
   return rows;
@@ -109,7 +146,8 @@ async function getComplaintsForFaculty(facultyId) {
  */
 async function getMyComplaints(reporterId) {
   const [rows] = await query(
-    `SELECT id, category, reason, status, priority, is_flagged, created_at, resolved_at
+    `SELECT id, category, reason, evidence_ref, status, level, priority, is_flagged,
+            faculty_note, created_at, resolved_at
      FROM reports WHERE reporter_id = ? ORDER BY created_at DESC`,
     [reporterId]
   );
@@ -121,17 +159,19 @@ async function getMyComplaints(reporterId) {
  */
 async function getEscalatedComplaints() {
   const [rows] = await query(
-        `SELECT r.id, r.category, r.reason, r.evidence_ref, r.status, r.priority, r.is_flagged,
-          r.faculty_note, r.created_at, r.level,
+    `SELECT r.id, r.category, r.reason, r.evidence_ref, r.status, r.priority, r.is_flagged,
+            r.faculty_note, r.created_at, r.level,
             p_reporter.anonymous_id AS reporter_anonymous_id,
             p_reported.anonymous_id AS reported_anonymous_id,
-            u_faculty.id AS escalated_by_faculty_id
+            u_faculty.id AS escalated_by_faculty_id,
+            p_faculty.anonymous_id AS escalated_by_faculty_anonymous_id
      FROM reports r
      JOIN profiles p_reporter ON r.reporter_id = p_reporter.user_id
-         LEFT JOIN profiles p_reported ON r.reported_id = p_reported.user_id
+     LEFT JOIN profiles p_reported ON r.reported_id = p_reported.user_id
      LEFT JOIN users u_faculty ON r.assigned_to = u_faculty.id
-         WHERE r.level = 2 AND r.status = 'escalated'
-     ORDER BY r.is_flagged DESC, r.created_at DESC`
+     LEFT JOIN profiles p_faculty ON u_faculty.id = p_faculty.user_id
+     WHERE r.level = 2 AND r.status = 'escalated'
+     ORDER BY (r.priority = 'high') DESC, r.is_flagged DESC, r.created_at DESC`
   );
   return rows;
 }
@@ -139,9 +179,13 @@ async function getEscalatedComplaints() {
 async function getPendingIdentityReveals() {
   const [rows] = await query(
     `SELECT er.id AS record_id, er.content_ref AS complaint_id, er.reason AS justification,
-            er.actioned_by, er.created_at
+            er.actioned_by, er.created_at,
+            p_req.anonymous_id AS requested_by_anonymous_id,
+            p_rep.anonymous_id AS reported_anonymous_id
      FROM escalation_records er
      JOIN reports r ON r.id = CAST(er.content_ref AS UNSIGNED)
+     LEFT JOIN profiles p_req ON p_req.user_id = er.actioned_by
+     LEFT JOIN profiles p_rep ON p_rep.user_id = r.reported_id
      WHERE er.level = 'identity_reveal'
        AND er.secondary_approval_by IS NULL
        AND r.level = 2 AND r.status = 'escalated'
@@ -155,11 +199,53 @@ async function getPendingIdentityReveals() {
  */
 async function getComplaintAuditTrail(complaintId) {
   const [rows] = await query(
-    `SELECT id, action, actor_id, details, created_at
-     FROM complaint_history
-     WHERE complaint_id = ?
-     ORDER BY created_at ASC`,
+    `SELECT h.id, h.complaint_id, h.action, h.actor_id, h.details, h.created_at,
+            u.role AS actor_role,
+            p.anonymous_id AS actor_anonymous_id
+     FROM complaint_history h
+     LEFT JOIN users u ON u.id = h.actor_id
+     LEFT JOIN profiles p ON p.user_id = h.actor_id
+     WHERE h.complaint_id = ?
+     ORDER BY h.created_at ASC, h.id ASC`,
     [complaintId]
+  );
+  return rows;
+}
+
+/**
+ * Admin/Super Admin permanent query across all complaint_history records.
+ * Never auto-purged; exposes who (role + anonymous_id), what, when, and case metadata.
+ */
+async function getAllComplaintHistory({ complaintId = null, action = null, limit = 100, offset = 0 } = {}) {
+  const conditions = [];
+  const params = [];
+
+  if (complaintId) {
+    conditions.push('h.complaint_id = ?');
+    params.push(complaintId);
+  }
+  if (action) {
+    conditions.push('h.action = ?');
+    params.push(action);
+  }
+
+  const whereClause = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+  const safeLimit = Math.min(Math.max(Math.trunc(Number(limit)) || 100, 1), 500);
+  const safeOffset = Math.max(Math.trunc(Number(offset)) || 0, 0);
+
+  const [rows] = await query(
+    `SELECT h.id, h.complaint_id, h.actor_id, h.action, h.details, h.created_at,
+            u.role AS actor_role,
+            p.anonymous_id AS actor_anonymous_id,
+            r.category, r.status AS current_status, r.level AS current_level
+     FROM complaint_history h
+     LEFT JOIN users u ON u.id = h.actor_id
+     LEFT JOIN profiles p ON p.user_id = h.actor_id
+     LEFT JOIN reports r ON r.id = h.complaint_id
+     ${whereClause}
+     ORDER BY h.created_at DESC, h.id DESC
+     LIMIT ${safeLimit} OFFSET ${safeOffset}`,
+    params
   );
   return rows;
 }
@@ -172,6 +258,9 @@ async function reviewLevelOneComplaint(complaintId, facultyId, action, note = ''
     throw AppError.badRequest('Action must be resolve, reject, or escalate.');
   }
   const reviewNote = typeof note === 'string' ? note.trim() : '';
+  if (reviewNote.length > 1000) {
+    throw AppError.badRequest('Review note must be 1000 characters or fewer.');
+  }
   if (action !== 'resolve' && reviewNote.length < 10) {
     throw AppError.badRequest('A note of at least 10 characters is required for rejection or escalation.');
   }
@@ -212,8 +301,8 @@ async function resolveComplaint(complaintId, adminId, resolution) {
     throw AppError.badRequest("action must be 'resolve' or 'reject'.");
   }
   const resolutionNote = typeof resolution.note === 'string' ? resolution.note.trim() : '';
-  if (resolutionNote.length < 10) {
-    throw AppError.badRequest('A resolution note of at least 10 characters is required.');
+  if (resolutionNote.length < 10 || resolutionNote.length > 1000) {
+    throw AppError.badRequest('A resolution note between 10 and 1000 characters is required.');
   }
 
   return _withTransaction(async connection => {
@@ -248,8 +337,8 @@ async function resolveComplaint(complaintId, adminId, resolution) {
  */
 async function requestIdentityReveal(complaintId, requesterId, justification) {
   const reason = typeof justification === 'string' ? justification.trim() : '';
-  if (reason.length < 20) {
-    throw AppError.badRequest('Justification of at least 20 characters is required.');
+  if (reason.length < 20 || reason.length > 1000) {
+    throw AppError.badRequest('Justification must be between 20 and 1000 characters.');
   }
   return _withTransaction(async connection => {
     const complaint = await _getComplaintOrThrow(complaintId, connection, true);
@@ -321,14 +410,17 @@ async function approveIdentityReveal(escalationRecordId, approverId) {
       connection
     );
 
-    return user.length ? { user_id: user[0].id, email: user[0].email } : null;
+    return user.length
+      ? { complaint_id: Number(rows[0].content_ref), user_id: user[0].id, email: user[0].email }
+      : null;
   });
 }
 
 // ─── Private helpers ──────────────────────────────────────────────────────────
 
 async function _getComplaintOrThrow(complaintId, executor = query, lock = false) {
-  const [rows] = await executor(
+  const exec = typeof executor === 'function' ? executor : executor.query.bind(executor);
+  const [rows] = await exec(
     `SELECT * FROM reports WHERE id = ?${lock ? ' FOR UPDATE' : ''}`,
     [complaintId]
   );
@@ -370,6 +462,7 @@ module.exports = {
   getEscalatedComplaints,
   getPendingIdentityReveals,
   getComplaintAuditTrail,
+  getAllComplaintHistory,
   reviewLevelOneComplaint,
   resolveComplaint,
   requestIdentityReveal,

@@ -42,6 +42,7 @@ export default function Profile() {
 
   // Student Fields
   const [semester, setSemester] = useState('');
+  const [bio, setBio] = useState('');
 
   // GDPR
   const [deleteInput, setDeleteInput] = useState('');
@@ -62,6 +63,7 @@ export default function Profile() {
     setSubjects(Array.isArray(p.subjects) ? p.subjects : []);
     setSkills(Array.isArray(p.skills) ? p.skills : []);
     setSemester(p.semester || '');
+    setBio(p.bio || '');
     setConsentMoodTracking(!!p.consent_mood_tracking);
     setConsentMoodData(!!p.consent_data_collection);
     setConsentAnalytics(!!p.consent_ai_analysis);
@@ -113,7 +115,7 @@ export default function Profile() {
     setSuccess('');
 
     try {
-      const payload = { department, subjects, is_first_login: false };
+      const payload = { department, subjects, bio, is_first_login: false };
       if (isFaculty) {
         payload.name = name;
         payload.designation = designation;
@@ -203,7 +205,7 @@ export default function Profile() {
     return (
       <>
         {usesSidebar ? <Sidebar /> : <Navbar />}
-        <main className={`flex min-h-screen items-center justify-center bg-slate-50 dark:bg-[#09090e] ${usesSidebar ? 'ml-16 sm:ml-64' : 'pt-20'}`}>
+        <main className={`flex min-h-screen items-center justify-center bg-[#F2EFE2] dark:bg-[#1D2324] ${usesSidebar ? 'ml-16 sm:ml-64' : 'pt-20'}`}>
           <div className="text-center space-y-4">
             <div className="w-10 h-10 rounded-full border-4 border-pink-500 border-t-transparent animate-spin mx-auto" />
             <p className="text-slate-500 dark:text-slate-400">
@@ -220,7 +222,7 @@ export default function Profile() {
   return (
     <>
       {usesSidebar ? <Sidebar /> : <Navbar />}
-      <main className={`min-h-screen bg-slate-50 pb-16 dark:bg-[#09090e] ${usesSidebar ? 'ml-16 pt-4 sm:ml-64 sm:pt-6' : 'pt-20'}`}>
+      <main className={`min-h-screen bg-[#F2EFE2] pb-16 dark:bg-[#1D2324] ${usesSidebar ? 'ml-16 pt-4 sm:ml-64 sm:pt-6' : 'pt-20'}`}>
         <div className="max-w-5xl mx-auto w-full px-4 sm:px-6">
           <motion.div {...fadeUp()}>
             <PageHeader
@@ -233,7 +235,7 @@ export default function Profile() {
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-3 text-xs font-bold text-red-600 transition-colors hover:bg-red-50 dark:border-red-500/30 dark:bg-white/5 dark:text-red-400 dark:hover:bg-red-500/10 sm:px-4 sm:text-sm"
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-soot-200 bg-white px-3 text-xs font-bold text-soot-600 transition-colors hover:bg-soot-50 dark:border-soot-500/30 dark:bg-white/5 dark:text-soot-400 dark:hover:bg-soot-500/10 sm:px-4 sm:text-sm"
                   >
                     <LogOut size={16} />
                     <span className="hidden sm:inline">Log out</span>
@@ -245,19 +247,19 @@ export default function Profile() {
 
         {/* Reconnecting Banner */}
         {socketReady && !isConnected && (
-          <div className="mb-4 px-4 py-2 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl text-amber-700 dark:text-amber-400 text-sm flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full border-2 border-amber-500 border-t-transparent animate-spin" />
+          <div className="mb-4 px-4 py-2 bg-mist-100 dark:bg-mist-900/20 border border-mist-300 dark:border-mist-700 rounded-xl text-mist-700 dark:text-mist-300 text-sm flex items-center gap-2">
+            <div className="w-3 h-3 rounded-full border-2 border-mist-500 border-t-transparent animate-spin" />
             Reconnecting — profile saves will use fallback HTTP mode.
           </div>
         )}
 
         <motion.form {...fadeUp(0.1)} onSubmit={handleSave} className="space-y-6">
           {/* Identity Section */}
-          <section className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-r from-purple-950/80 via-slate-950 to-pink-950/70 p-6 shadow-2xl sm:p-8">
-            <div className="absolute -right-10 -top-16 h-48 w-48 rounded-full bg-pink-500/10 blur-3xl" />
-            <h2 className="relative mb-5 flex items-center gap-2 text-lg font-extrabold tracking-tight text-white"><UserRound className="h-5 w-5 text-pink-400" /> Identity &amp; Verification</h2>
-            <div className="relative flex flex-wrap items-center gap-5">
-              <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-pink-400/30 bg-gradient-to-br from-pink-500/20 via-red-500/15 to-amber-500/20 shadow-md shadow-pink-500/20 sm:h-20 sm:w-20">
+          <section className="relative overflow-hidden rounded-2xl border border-[#98AA9D]/30 bg-gradient-to-r from-[#2D3536] via-[#3A4645] to-[#697C70] p-5 shadow-lg sm:p-6">
+            <div className="absolute -right-10 -top-16 h-48 w-48 rounded-full bg-[#B3C9D6]/15 blur-3xl" />
+            <h2 className="relative mb-4 flex items-center gap-2 text-base font-extrabold tracking-tight text-[#F2EFE2]"><UserRound className="h-4 w-4 text-[#B3C9D6]" /> Identity &amp; Verification</h2>
+            <div className="relative flex flex-wrap items-center gap-4">
+              <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-[#B3C9D6]/40 bg-[#F2EFE2]/15 shadow-sm sm:h-16 sm:w-16">
                 <img
                   src={`https://api.dicebear.com/7.x/notionists/svg?seed=${encodeURIComponent(profile?.anonymous_id || 'PB')}&backgroundColor=transparent`}
                   alt="Your anonymous profile avatar"
@@ -265,7 +267,7 @@ export default function Profile() {
                 />
               </div>
               <div className="space-y-1">
-                <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <span className="block font-mono text-xs font-bold uppercase tracking-wider text-slate-400">
                   Autonomous Handle
                 </span>
                 <span className="font-mono text-base font-extrabold text-white sm:text-lg">
@@ -301,6 +303,10 @@ export default function Profile() {
                       <input type="number" min="1" max="12" value={semester} onChange={e => setSemester(e.target.value)} className="input-field w-full" />
                    </div>
                  )}
+                 <div className="md:col-span-2">
+                   <label className="block text-sm font-medium mb-1.5">Bio</label>
+                   <textarea rows={2} maxLength={500} value={bio} onChange={e => setBio(e.target.value)} className="input-field w-full resize-none" placeholder="Short academic bio (moderated for safety)" />
+                 </div>
                  {isFaculty && (
                    <div className="md:col-span-2">
                       <label className="block text-sm font-medium mb-1.5">Office Hours (e.g. Mon 10:00 - 12:00)</label>
@@ -315,7 +321,7 @@ export default function Profile() {
                       <div className="flex flex-wrap gap-2">
                         {officeHours.map((oh, i) => (
                           <div key={i} className="px-3 py-1 bg-surface-100 dark:bg-surface-800 rounded-lg text-xs flex items-center gap-2 border border-surface-200 dark:border-surface-800 text-surface-700 dark:text-surface-300">
-                            {oh} <button type="button" onClick={() => removeTag(i, setOfficeHours, officeHours)} className="text-red-500 font-bold hover:bg-red-50 p-0.5 rounded transition-colors"><X className="w-3.5 h-3.5" /></button>
+                            {oh} <button type="button" onClick={() => removeTag(i, setOfficeHours, officeHours)} className="text-soot-600 font-bold hover:bg-soot-50 p-0.5 rounded transition-colors"><X className="w-3.5 h-3.5" /></button>
                           </div>
                         ))}
                       </div>
@@ -339,7 +345,7 @@ export default function Profile() {
                       {subjects.map((s, i) => (
                         <div key={i} className="flex justify-between items-center p-2.5 bg-surface-50 dark:bg-surface-900 rounded-lg text-sm border border-surface-200 dark:border-surface-800">
                           <span className="text-surface-700 dark:text-surface-300 font-medium">{s}</span>
-                          <button type="button" onClick={() => removeTag(i, setSubjects, subjects)} className="text-red-500 hover:text-red-600 font-bold p-1"><X className="w-4 h-4" /></button>
+                          <button type="button" onClick={() => removeTag(i, setSubjects, subjects)} className="text-soot-600 hover:text-soot-600 font-bold p-1"><X className="w-4 h-4" /></button>
                         </div>
                       ))}
                     </div>
@@ -360,7 +366,7 @@ export default function Profile() {
                         {skills.map((s, i) => (
                           <div key={i} className="flex justify-between items-center p-2.5 bg-primary-50 dark:bg-primary-900/10 rounded-lg text-sm border border-primary-100 dark:border-primary-900/30">
                             <span className="text-primary-700 dark:text-primary-400 font-medium">{s}</span>
-                            <button type="button" onClick={() => removeTag(i, setSkills, skills)} className="text-red-500 hover:text-red-600 font-bold p-1"><X className="w-4 h-4" /></button>
+                            <button type="button" onClick={() => removeTag(i, setSkills, skills)} className="text-soot-600 hover:text-soot-600 font-bold p-1"><X className="w-4 h-4" /></button>
                           </div>
                         ))}
                       </div>
@@ -373,7 +379,22 @@ export default function Profile() {
 
           {!isAdminUI && (
             <section className="space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#111118] sm:p-8">
-                <h2 className="text-lg font-extrabold text-slate-900 dark:text-white mb-2 flex items-center gap-2"><ShieldCheck className="w-5 h-5 text-emerald-500" /> Privacy &amp; Research Consent</h2>
+                <h2 className="text-lg font-extrabold text-slate-900 dark:text-white mb-2 flex items-center gap-2"><ShieldCheck className="w-5 h-5 text-eucalyptus-600" /> Privacy &amp; Research Consent</h2>
+
+                {!isFaculty && (
+                  <label className="flex items-center gap-4 p-4 rounded-xl border border-surface-200 dark:border-surface-800 cursor-pointer hover:bg-surface-50 dark:hover:bg-surface-900 transition-colors">
+                    <input
+                      type="checkbox"
+                      checked={consentMoodTracking}
+                      onChange={e => setConsentMoodTracking(e.target.checked)}
+                      className="w-5 h-5 text-primary-600 rounded focus:ring-primary-500"
+                    />
+                    <div>
+                      <p className="text-sm font-bold text-surface-900 dark:text-white">Mood Data Tracking</p>
+                      <p className="text-xs text-surface-500">Enables daily anonymous mood check-ins and personalized resource recommendations.</p>
+                    </div>
+                  </label>
+                )}
 
                 <label className="flex items-center gap-4 p-4 rounded-xl border border-surface-200 dark:border-surface-800 cursor-pointer hover:bg-surface-50 dark:hover:bg-surface-900 transition-colors">
                  <input
@@ -383,8 +404,8 @@ export default function Profile() {
                     className="w-5 h-5 text-primary-600 rounded focus:ring-primary-500"
                  />
                  <div>
-                    <p className="text-sm font-bold text-surface-900 dark:text-white">Allow detailed mood analytics</p>
-                    <p className="text-xs text-surface-500">Includes optional notes in anonymized wellbeing research.</p>
+                    <p className="text-sm font-bold text-surface-900 dark:text-white">System Data Collection</p>
+                    <p className="text-xs text-surface-500">Allow anonymized platform usage data collection for service improvement.</p>
                  </div>
                 </label>
 
@@ -396,47 +417,47 @@ export default function Profile() {
                     className="w-5 h-5 text-pink-500 rounded focus:ring-pink-500"
                   />
                   <div>
-                    <p className="text-sm font-bold text-surface-900 dark:text-white">Platform Usage Analytics</p>
-                    <p className="text-xs text-surface-500 dark:text-surface-400">Helps us optimize the platform based on anonymous usage.</p>
+                    <p className="text-sm font-bold text-surface-900 dark:text-white">AI Safety &amp; Analytics</p>
+                    <p className="text-xs text-surface-500 dark:text-surface-400">Helps us optimize matching and automated safety moderation.</p>
                   </div>
                 </label>
             </section>
           )}
 
           {error && (
-            <div className="p-4 bg-red-500/10 text-red-500 rounded-xl text-xs font-semibold border border-red-500/20">
+            <div className="p-4 bg-soot-500/10 text-soot-600 rounded-xl text-xs font-semibold border border-soot-500/20">
               {error}
             </div>
           )}
           {success && (
-            <div className="p-4 bg-emerald-500/10 text-emerald-500 rounded-xl text-xs font-semibold border border-emerald-500/20">
+            <div className="p-4 bg-eucalyptus-500/10 text-eucalyptus-600 rounded-xl text-xs font-semibold border border-eucalyptus-500/20">
               {success}
             </div>
           )}
 
           {!isAdminUI && (
-            <button type="submit" disabled={saving} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-pink-500 via-rose-500 to-amber-500 py-3.5 font-extrabold text-sm text-white shadow-xl shadow-pink-500/20 transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60">
+            <button type="submit" disabled={saving} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#697C70] to-[#2D3536] py-3.5 font-extrabold text-sm text-[#F2EFE2] shadow-lg transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60">
               <Save className="w-4 h-4" /> {saving ? 'Saving profile…' : 'Save All Preferences'}
             </button>
           )}
         </motion.form>
 
           {!isAdminUI && (
-            <motion.section {...fadeUp(0.3)} className="mt-12 p-6 sm:p-7 rounded-2xl border border-red-500/30 bg-red-500/5 dark:bg-red-500/[0.03]">
-              <h2 className="text-base font-extrabold text-red-500 mb-2 flex items-center gap-2"><Trash2 className="w-4 h-4" /> Danger Zone — Terminate Account</h2>
+            <motion.section {...fadeUp(0.3)} className="mt-12 p-6 sm:p-7 rounded-2xl border border-soot-500/30 bg-soot-500/5 dark:bg-soot-500/[0.03]">
+              <h2 className="text-base font-extrabold text-soot-600 mb-2 flex items-center gap-2"><Trash2 className="w-4 h-4" /> Danger Zone — Terminate Account</h2>
               {profile?.deletion_scheduled_at ? (
-                <div className="glass-card p-4 rounded-xl border border-red-500/30 mb-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div className="glass-card p-4 rounded-xl border border-soot-500/30 mb-4 flex flex-col sm:flex-row items-center justify-between gap-4">
                   <div>
-                      <p className="text-sm font-bold text-red-500">Deletion Scheduled</p>
+                      <p className="text-sm font-bold text-soot-600">Deletion Scheduled</p>
                       <p className="text-xs text-slate-400">Account will be wiped on {new Date(profile.deletion_scheduled_at).toLocaleString()}</p>
                   </div>
-                  <button onClick={handleCancelDeletion} disabled={saving} className="btn-secondary text-xs py-2 px-6 font-bold text-emerald-500 border-emerald-500/30 hover:bg-emerald-500/10">Restore Account</button>
+                  <button onClick={handleCancelDeletion} disabled={saving} className="btn-secondary text-xs py-2 px-6 font-bold text-eucalyptus-600 border-eucalyptus-500/30 hover:bg-eucalyptus-500/10">Restore Account</button>
                 </div>
               ) : (
                 <>
-                  <p className="text-xs text-slate-400 mb-5">Permanent wipe of all profile records following GDPR compliance window. Type <strong className="text-red-400 font-mono">DELETE</strong> to proceed.</p>
+                  <p className="text-xs text-slate-400 mb-5">Permanent wipe of all profile records following GDPR compliance window. Type <strong className="text-soot-400 font-mono">DELETE</strong> to proceed.</p>
                   <div className="flex flex-wrap gap-4">
-                    <input type="text" value={deleteInput} onChange={e => setDeleteInput(e.target.value)} className="input-field border-red-500/30 w-full sm:w-64 font-mono text-sm" placeholder="Type DELETE" />
+                    <input type="text" value={deleteInput} onChange={e => setDeleteInput(e.target.value)} className="input-field border-soot-500/30 w-full sm:w-64 font-mono text-sm" placeholder="Type DELETE" />
                     <button
                       onClick={handleDelete}
                       disabled={deleteInput !== 'DELETE' || isDeleting}

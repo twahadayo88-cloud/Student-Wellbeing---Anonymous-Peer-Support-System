@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
-import { AlertTriangle, Bookmark, Check, Compass, MapPin, Megaphone, MessageCircle, RefreshCw, Search, Send, ThumbsUp, X } from 'lucide-react';
+import { AlertTriangle, Bookmark, Check, Compass, Lightbulb, MapPin, Megaphone, MessageCircle, RefreshCw, Search, Send, ShieldAlert, ThumbsUp, X } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import api from '../services/api';
 import useAuth from '../hooks/useAuth';
@@ -15,6 +15,11 @@ const CATEGORIES = [
   { value: 'lost_found', label: 'Lost & Found' },
   { value: 'events', label: 'Events' },
 ];
+const REACTIONS = [
+  { value: 'helpful', label: 'Helpful', icon: ThumbsUp, countKey: 'helpful_count' },
+  { value: 'interesting', label: 'Interesting', icon: Lightbulb, countKey: 'interesting_count' },
+  { value: 'important', label: 'Important', icon: ShieldAlert, countKey: 'important_count' },
+];
 
 const CATEGORY_LABELS = Object.fromEntries(CATEGORIES.map(category => [category.value, category.label]));
 
@@ -22,12 +27,14 @@ function NoticeCard({ post, userId, isStudent, isFaculty, clusterCount, onRefres
   const [appealReason, setAppealReason] = useState('');
   const [reviewNote, setReviewNote] = useState('');
   const [busy, setBusy] = useState(false);
-  const isOwner = post.user_id === userId;
+  const isOwner = userId != null && post.user_id === userId;
   const clusterKey = post.latitude == null ? null : `${post.latitude},${post.longitude}`;
 
   const react = async reaction => {
     try {
-      await api.put(`/notices/${post.id}/reaction`, { reaction });
+      await api.put(`/notices/${post.id}/reaction`, {
+        reaction: post.my_reaction === reaction ? null : reaction,
+      });
       onRefresh();
     } catch (error) {
       toast.error(error.response?.data?.message || 'Could not save reaction.');
@@ -102,13 +109,13 @@ function NoticeCard({ post, userId, isStudent, isFaculty, clusterCount, onRefres
   };
 
   return (
-    <article className="overflow-hidden rounded-2xl glass-card p-5 sm:p-6 transition-all hover:border-pink-500/30 hover:shadow-glow-pink">
+    <article className="overflow-hidden rounded-2xl glass-card p-5 sm:p-6 transition-all hover:border-primary-500/30 hover:shadow-brand">
       <div className="space-y-4">
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-center gap-2">
-            <span className="badge-active text-[10px] font-bold uppercase tracking-wider">{CATEGORY_LABELS[post.category]}</span>
-            {post.is_official ? <span className="badge-verified text-[10px] font-bold tracking-wider inline-flex items-center gap-1"><Megaphone className="h-3 w-3" /> Official</span> : null}
-            {post.is_flagged ? <span className="badge-error text-[10px] font-bold tracking-wider">Flagged</span> : null}
+            <span className="badge-active text-xs font-bold uppercase tracking-wider">{CATEGORY_LABELS[post.category]}</span>
+            {post.is_official ? <span className="badge-verified text-xs font-bold tracking-wider inline-flex items-center gap-1"><Megaphone className="h-3 w-3" /> Official</span> : null}
+            {post.is_flagged ? <span className="badge-error text-xs font-bold tracking-wider">Flagged</span> : null}
           </div>
           <span className="text-xs text-slate-400 font-mono">{new Date(post.created_at).toLocaleString()}</span>
         </header>
@@ -119,8 +126,8 @@ function NoticeCard({ post, userId, isStudent, isFaculty, clusterCount, onRefres
         </div>
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-400 font-medium">
-          <span className="font-mono text-pink-500 font-bold">@{post.author_anonymous_id || 'PeerBridge'}</span>
-          {post.location_name && <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5 text-pink-500" />{post.location_name}</span>}
+          <span className="font-mono font-bold text-primary-700 dark:text-primary-300">@{post.author_anonymous_id || 'PeerBridge'}</span>
+          {post.location_name && <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5 text-primary-600 dark:text-primary-300" />{post.location_name}</span>}
           {clusterKey && <span>{clusterCount} in nearby cluster</span>}
           {post.distance_km !== null && post.distance_km !== undefined && <span>{Number(post.distance_km).toFixed(1)} km away</span>}
           <span>Expires {new Date(post.expires_at).toLocaleDateString()}</span>
@@ -129,7 +136,7 @@ function NoticeCard({ post, userId, isStudent, isFaculty, clusterCount, onRefres
         {isFaculty ? (
           <div className="space-y-3 border-t border-slate-100 dark:border-white/5 pt-4">
             {post.ai_reason && <p className="text-xs text-slate-400">Review reason: {post.ai_reason}</p>}
-            {post.appeal_reason && <p className="text-xs text-amber-500 font-medium">Appeal: {post.appeal_reason}</p>}
+            {post.appeal_reason && <p className="text-xs text-mist-600 font-medium">Appeal: {post.appeal_reason}</p>}
             <textarea rows={2} maxLength={1000} value={reviewNote} onChange={event => setReviewNote(event.target.value)} placeholder="Optional review note" className="input-field w-full text-xs" />
             <div className="flex gap-2">
               <button type="button" disabled={busy} onClick={() => review('publish')} className="btn-primary py-2 px-3.5 text-xs font-bold inline-flex items-center"><Check className="mr-1 h-3.5 w-3.5" /> Publish</button>
@@ -138,12 +145,23 @@ function NoticeCard({ post, userId, isStudent, isFaculty, clusterCount, onRefres
           </div>
         ) : (
           <footer className="flex flex-wrap items-center gap-2 border-t border-slate-100 dark:border-white/5 pt-4">
-            <button type="button" onClick={() => react('like')} className="btn-secondary py-1.5 px-3 text-xs font-bold inline-flex items-center text-slate-600 dark:text-slate-300 hover:text-pink-500"><ThumbsUp className="mr-1.5 h-3.5 w-3.5 text-pink-500" />{post.reaction_count}</button>
-            <button type="button" onClick={save} className="btn-secondary py-1.5 px-3 text-xs font-bold inline-flex items-center text-slate-600 dark:text-slate-300 hover:text-amber-500"><Bookmark className={`mr-1.5 h-3.5 w-3.5 ${post.saved_by_me ? 'fill-current text-amber-500' : 'text-slate-400'}`} />{post.save_count}</button>
+            {isStudent && REACTIONS.map(({ value, label, icon: Icon, countKey }) => (
+              <button
+                key={value}
+                type="button"
+                aria-label={`${label} reaction`}
+                aria-pressed={post.my_reaction === value}
+                onClick={() => react(value)}
+                className={`btn-secondary py-1.5 px-3 text-xs font-bold inline-flex items-center ${post.my_reaction === value ? 'text-primary-700 dark:text-primary-300' : 'text-slate-600 dark:text-slate-300'}`}
+              >
+                <Icon className="mr-1.5 h-3.5 w-3.5" />{label} {post[countKey] || 0}
+              </button>
+            ))}
+            {isStudent && <button type="button" onClick={save} className="btn-secondary py-1.5 px-3 text-xs font-bold inline-flex items-center text-slate-600 dark:text-slate-300 hover:text-mist-600"><Bookmark className={`mr-1.5 h-3.5 w-3.5 ${post.saved_by_me ? 'fill-current text-mist-600' : 'text-slate-400'}`} />{post.save_count}</button>}
             {post.status && post.status !== 'published' && <span className="badge-pending text-xs">{post.status}</span>}
-            {post.status === 'published' && !isOwner && <button type="button" onClick={report} className="btn-ghost py-1.5 px-3 text-xs font-medium text-slate-400 hover:text-red-500 inline-flex items-center"><AlertTriangle className="mr-1 h-3.5 w-3.5" /> Report</button>}
+            {isStudent && post.status === 'published' && !isOwner && <button type="button" onClick={report} className="btn-ghost py-1.5 px-3 text-xs font-medium text-slate-400 hover:text-soot-600 inline-flex items-center"><AlertTriangle className="mr-1 h-3.5 w-3.5" /> Report</button>}
             {post.status === 'published' && isStudent && !isOwner && post.author_role === 'student' && !post.is_official && <button type="button" onClick={requestChat} className="btn-primary py-1.5 px-3 text-xs font-bold inline-flex items-center"><MessageCircle className="mr-1.5 h-3.5 w-3.5" /> Request chat</button>}
-            {post.status === 'published' && isOwner && <button type="button" onClick={extend} className="btn-secondary py-1.5 px-3 text-xs font-bold text-pink-500">Extend 30 days</button>}
+            {post.status === 'published' && isOwner && <button type="button" onClick={extend} className="btn-secondary py-1.5 px-3 text-xs font-bold text-primary-700 dark:text-primary-300">Extend 30 days</button>}
             {isOwner && post.status === 'rejected' && post.appeal_available ? (
               <div className="flex min-w-full gap-2 pt-2">
                 <input value={appealReason} onChange={event => setAppealReason(event.target.value)} placeholder="Appeal reason (10+ characters)" maxLength={1000} className="input-field flex-1 text-xs" />
@@ -170,9 +188,11 @@ NoticeCard.propTypes = {
     is_official: PropTypes.oneOfType([PropTypes.bool, PropTypes.number]),
     is_flagged: PropTypes.oneOfType([PropTypes.bool, PropTypes.number]),
     reports_count: PropTypes.number,
-    reaction_count: PropTypes.number,
+    helpful_count: PropTypes.number,
+    interesting_count: PropTypes.number,
+    important_count: PropTypes.number,
+    my_reaction: PropTypes.string,
     save_count: PropTypes.number,
-    liked_by_me: PropTypes.oneOfType([PropTypes.bool, PropTypes.number]),
     saved_by_me: PropTypes.oneOfType([PropTypes.bool, PropTypes.number]),
     location_name: PropTypes.string,
     latitude: PropTypes.number,
@@ -184,7 +204,7 @@ NoticeCard.propTypes = {
     appeal_reason: PropTypes.string,
     appeal_available: PropTypes.oneOfType([PropTypes.bool, PropTypes.number]),
   }).isRequired,
-  userId: PropTypes.number.isRequired,
+  userId: PropTypes.number,
   isStudent: PropTypes.bool,
   isFaculty: PropTypes.bool,
   clusterCount: PropTypes.number,
@@ -200,8 +220,8 @@ const NoticeBoard = () => {
   const [tab, setTab] = useState('feed');
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [filters, setFilters] = useState({ category: '', search: '', latitude: null, longitude: null, radius_km: 10 });
-  const [appliedFilters, setAppliedFilters] = useState({ category: '', search: '', latitude: null, longitude: null, radius_km: 10 });
+  const [filters, setFilters] = useState({ category: '', search: '', latitude: null, longitude: null, radius_km: 10, date_from: '', date_to: '' });
+  const [appliedFilters, setAppliedFilters] = useState({ category: '', search: '', latitude: null, longitude: null, radius_km: 10, date_from: '', date_to: '' });
   const [form, setForm] = useState({ category: '', title: '', body: '', location_name: '', latitude: null, longitude: null, expiry_days: 30 });
   const [busy, setBusy] = useState(false);
 
@@ -285,7 +305,7 @@ const NoticeBoard = () => {
   return (
     <>
       {isAdmin ? <Navbar /> : <Sidebar />}
-      <main className={`min-h-screen px-4 pb-16 sm:px-6 lg:px-8 bg-slate-50 dark:bg-[#09090e] transition-colors ${isAdmin ? 'pt-24' : 'ml-16 pt-6 sm:ml-64'}`}>
+      <main className={`min-h-screen px-4 pb-16 sm:px-6 lg:px-8 bg-[#F2EFE2] dark:bg-[#1D2324] transition-colors ${isAdmin ? 'pt-24' : 'ml-16 pt-6 sm:ml-64'}`}>
       <div className="mx-auto max-w-5xl w-full space-y-7">
         {/* PAGE HEADER (standardized) */}
         <PageHeader
@@ -313,7 +333,7 @@ const NoticeBoard = () => {
               onClick={() => setTab(item.id)}
               className={`whitespace-nowrap px-4 py-2.5 rounded-xl text-xs font-bold transition-all ${
                 tab === item.id
-                  ? 'btn-primary text-white shadow-md shadow-pink-500/20'
+                  ? 'btn-primary text-white shadow-md shadow-primary-700/20'
                   : 'text-slate-500 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
               }`}
             >
@@ -341,8 +361,16 @@ const NoticeBoard = () => {
               <option value="">All categories</option>
               {CATEGORIES.map(category => <option key={category.value} value={category.value}>{category.label}</option>)}
             </select>
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+              From
+              <input type="date" value={filters.date_from} onChange={event => setFilters(current => ({ ...current, date_from: event.target.value }))} className="input-field py-2 text-xs" />
+            </label>
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+              To
+              <input type="date" value={filters.date_to} onChange={event => setFilters(current => ({ ...current, date_to: event.target.value }))} className="input-field py-2 text-xs" />
+            </label>
             <button type="button" onClick={() => locate('filter')} className="btn-secondary py-2 px-3.5 text-xs font-bold inline-flex items-center gap-1.5">
-              <Compass className="h-3.5 w-3.5 text-pink-500" /> Near me
+              <Compass className="h-3.5 w-3.5 text-primary-600 dark:text-primary-300" /> Near me
             </button>
             {filters.latitude != null && (
               <button
@@ -369,51 +397,59 @@ const NoticeBoard = () => {
         )}
 
         {tab === 'create' ? (
-          <form onSubmit={submitPost} className="grid grid-cols-1 gap-4.5 rounded-2xl glass-card-brand p-6 sm:p-7 md:grid-cols-2 border border-white/10 shadow-xl">
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+          <form onSubmit={submitPost} className="grid grid-cols-1 gap-x-5 gap-y-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7 md:grid-cols-2 dark:border-white/10 dark:bg-[#111820] dark:shadow-xl">
+            <div className="border-b border-slate-100 pb-4 md:col-span-2 dark:border-white/10">
+              <h2 className="font-display text-xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
+                Share with your community
+              </h2>
+              <p className="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                Post a study group, campus event, or lost-and-found notice for your peers.
+              </p>
+            </div>
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
               Category
-              <select name="category" value={form.category} onChange={updateForm} required className="input-field mt-1.5 w-full text-xs">
+              <select name="category" value={form.category} onChange={updateForm} required className="input-field mt-2 min-h-12 w-full py-3 text-sm">
                 <option value="">Select required category</option>
                 {CATEGORIES.filter(category => category.value !== 'announcements' || !isStudent).map(category => (
                   <option key={category.value} value={category.value}>{category.label}</option>
                 ))}
               </select>
             </label>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
               Expires in
-              <select name="expiry_days" value={form.expiry_days} onChange={updateForm} className="input-field mt-1.5 w-full text-xs">
+              <select name="expiry_days" value={form.expiry_days} onChange={updateForm} className="input-field mt-2 min-h-12 w-full py-3 text-sm">
                 <option value={7}>7 days</option>
                 <option value={30}>30 days</option>
                 <option value={60}>60 days</option>
                 <option value={90}>90 days</option>
               </select>
             </label>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider md:col-span-2">
-              Title
-              <input name="title" required maxLength={120} value={form.title} onChange={updateForm} placeholder="Brief subject header" className="input-field mt-1.5 w-full text-xs" />
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 md:col-span-2">
+              Post title
+              <input name="title" required maxLength={120} value={form.title} onChange={updateForm} placeholder="Give your post a clear, short title" className="input-field mt-2 min-h-12 w-full py-3 text-sm" />
             </label>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider md:col-span-2">
-              Post Content
-              <textarea name="body" required minLength={10} maxLength={2000} rows={5} value={form.body} onChange={updateForm} placeholder="Details about your notice..." className="input-field mt-1.5 w-full text-xs resize-none" />
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 md:col-span-2">
+              Post details
+              <textarea name="body" required minLength={10} maxLength={2000} rows={5} value={form.body} onChange={updateForm} placeholder="Share the details your peers need to know..." className="input-field mt-2 min-h-36 w-full resize-y py-3 text-sm leading-relaxed" />
             </label>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
               Location name (optional)
-              <input name="location_name" maxLength={100} value={form.location_name} onChange={updateForm} placeholder="Campus building or area" className="input-field mt-1.5 w-full text-xs" />
+              <input name="location_name" maxLength={100} value={form.location_name} onChange={updateForm} placeholder="Campus building or area" className="input-field mt-2 min-h-12 w-full py-3 text-sm" />
             </label>
             <div className="flex items-end">
-              <button type="button" onClick={() => locate('form')} className="btn-secondary py-2.5 px-4 text-xs font-bold w-full inline-flex items-center justify-center gap-2">
-                <MapPin className="h-3.5 w-3.5 text-pink-500" /> Add approximate location
+              <button type="button" onClick={() => locate('form')} className="btn-secondary min-h-12 w-full px-4 py-3 text-sm font-semibold inline-flex items-center justify-center gap-2">
+                <MapPin className="h-4 w-4 text-primary-600 dark:text-primary-300" /> Add approximate location
               </button>
             </div>
             {form.latitude != null && (
-              <p className="text-[11px] text-slate-400 md:col-span-2 font-mono">
+              <p className="text-xs text-slate-600 dark:text-slate-400 md:col-span-2">
                 * Approximate coordinates added; public locations rounded to nearby clusters for privacy.
               </p>
             )}
             <button
               type="submit"
               disabled={busy}
-              className="btn-primary inline-flex items-center justify-center gap-2 md:col-span-2 py-3 text-xs font-bold shadow-lg shadow-pink-500/20"
+              className="btn-primary inline-flex min-h-12 items-center justify-center gap-2 py-3 text-sm font-bold shadow-lg shadow-primary-700/20 md:col-span-2"
             >
               <Send className="h-4 w-4" /> {busy ? 'Submitting…' : 'Submit Community Post'}
             </button>
@@ -422,7 +458,7 @@ const NoticeBoard = () => {
           loading ? <div className="rounded-xl border border-surface-200 p-12 text-center text-surface-500 dark:border-surface-800">Loading posts…</div> : posts.length ? (
             <div className="space-y-4">{posts.map(post => {
               const cluster = post.latitude == null ? null : `${post.latitude},${post.longitude}`;
-              return <NoticeCard key={post.id} post={post} userId={user.user_id} isStudent={isStudent} isFaculty={tab === 'review'} clusterCount={cluster ? clusterCounts[cluster] : 0} onRefresh={() => load()} />;
+              return <NoticeCard key={post.id} post={post} userId={user.user_id ?? null} isStudent={isStudent} isFaculty={tab === 'review'} clusterCount={cluster ? clusterCounts[cluster] : 0} onRefresh={() => load()} />;
             })}</div>
           ) : <div className="rounded-xl border border-surface-200 p-12 text-center text-surface-500 dark:border-surface-800">No posts in this view.</div>
         ) : null}

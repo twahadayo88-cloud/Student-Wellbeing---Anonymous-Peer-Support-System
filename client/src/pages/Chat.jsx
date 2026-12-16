@@ -216,12 +216,13 @@ export default function Chat() {
   return (
     <>
       <Sidebar />
-      <main className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 lg:pl-72 bg-slate-100 dark:bg-[#09090e] min-h-screen w-full transition-colors">
+      <main className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 lg:pl-72 bg-[#F2EFE2] dark:bg-[#1D2324] min-h-screen w-full transition-colors">
         <div className="max-w-5xl mx-auto w-full">
 
           {/* PAGE HEADER (standardized) */}
           <PageHeader
-            title="Peer Chat Workspace"
+            tone="light"
+            title="Chat Inbox"
             subtitle="Trust-Based Secure Dashboard"
             myId={user?.anonymous_id}
           />
@@ -233,8 +234,8 @@ export default function Chat() {
         {notification && (
           <div className={`fixed top-4 right-6 z-50 px-5 py-3 rounded-2xl text-sm font-medium shadow-xl border backdrop-blur-md ${
             notification.type === 'success'
-              ? 'bg-emerald-950/80 border-emerald-500/40 text-emerald-300'
-              : 'bg-red-950/80 border-red-500/40 text-red-300'
+              ? 'bg-eucalyptus-950/80 border-eucalyptus-500/40 text-eucalyptus-300'
+              : 'bg-soot-950/80 border-soot-500/40 text-soot-300'
           }`}>
             {notification.msg}
           </div>
@@ -249,7 +250,7 @@ export default function Chat() {
             <>
               <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
                 <h1 className="text-base font-bold tracking-wide">Conversations</h1>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white dark:bg-white/5 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-800">
+                <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-white dark:bg-white/5 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-800">
                   {conversations.length} Active
                 </span>
               </div>
@@ -262,7 +263,7 @@ export default function Chat() {
                 ) : conversations.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
                     <div className="w-12 h-12 bg-slate-100 dark:bg-white/5 rounded-2xl flex items-center justify-center mb-3 border border-slate-200 dark:border-white/5">
-                      <MessageSquare className="w-6 h-6 text-pink-500/80" />
+                      <MessageSquare className="w-6 h-6 text-primary-500/80 dark:text-primary-300" />
                     </div>
                     <p className="text-xs text-slate-500 dark:text-surface-400">No active chats. Start one from the dashboard or peer board.</p>
                   </div>
@@ -288,14 +289,14 @@ export default function Chat() {
                           // Clear unread count locally
                           setConversations(prev => prev.map(c => c.conversation_id === conv.conversation_id ? { ...c, unread_count: 0 } : c));
                         }}
-                        className={`w-full p-3 rounded-xl transition-all flex items-center space-x-3.5 group border ${
+                        className={`w-full p-2.5 rounded-xl transition-all flex items-center space-x-3 group border ${
                           isActive
-                            ? 'bg-gradient-to-r from-pink-500/10 via-red-500/5 to-transparent border-pink-500/30 shadow-md shadow-pink-500/5'
+                            ? 'bg-gradient-to-r from-[#697C70]/15 via-[#98AA9D]/10 to-transparent border-[#697C70]/35 shadow-sm'
                             : 'border-transparent hover:bg-slate-100 dark:hover:bg-white/[0.04]'
                         }`}
                       >
                         <div className="relative flex-shrink-0">
-                          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-slate-100 to-slate-200 dark:from-[#1c1c28] dark:to-[#12121a] border border-slate-200 dark:border-slate-800 flex items-center justify-center overflow-hidden p-0.5">
+                          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-slate-100 to-slate-200 dark:from-[#2D3536] dark:to-[#1D2324] border border-[#98AA9D]/30 flex items-center justify-center overflow-hidden p-0.5">
                             <img
                               src={avatarUrl}
                               alt="Avatar"
@@ -304,25 +305,27 @@ export default function Chat() {
                             />
                           </div>
                           {conv.unread_count > 0 && (
-                            <span className="absolute -top-1 -right-1 bg-gradient-to-r from-pink-500 to-amber-500 text-white text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center border-2 border-[#111118] shadow-sm">
+                            <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-slate-50 bg-gradient-to-r from-primary-500 to-primary-700 text-xs font-bold text-white shadow-sm dark:border-[#111118]">
                                {conv.unread_count > 9 ? '9+' : conv.unread_count}
                             </span>
                           )}
                         </div>
                         <div className="min-w-0 flex-1 flex flex-col justify-center text-left">
                           <div className="flex justify-between items-center mb-1">
-                            <p className="text-sm font-bold text-slate-900 dark:text-white font-mono truncate pr-2 group-hover:text-pink-400 transition-colors">
+                            <p className="text-sm font-bold text-slate-900 dark:text-white font-mono truncate pr-2 group-hover:text-primary-600 dark:group-hover:text-primary-300 transition-colors">
                                {conv.peer_anonymous_id}
                             </p>
-                            <span className={`text-[10px] font-mono whitespace-nowrap ${conv.unread_count > 0 ? 'text-pink-500 dark:text-pink-400 font-bold' : 'text-slate-400 dark:text-surface-500'}`}>
+                            <span className={`text-xs font-mono whitespace-nowrap ${conv.unread_count > 0 ? 'text-primary-700 dark:text-primary-300 font-bold' : 'text-slate-400 dark:text-surface-500'}`}>
                                {time}
                             </span>
                           </div>
                           <div className="flex justify-between items-center">
                             <p className={`text-xs truncate pr-2 ${conv.unread_count > 0 ? 'text-slate-900 dark:text-white font-medium' : 'text-slate-500 dark:text-surface-400'}`}>
-                               {conv.subject_context
-                                  ? <span className="text-pink-400/90"><span className="text-[9px] font-bold uppercase tracking-wider">Topic:</span> {conv.subject_context}</span>
-                                  : conv.last_message || 'Start your conversation...'}
+                               {conv.last_message
+                                  ? conv.last_message
+                                  : conv.subject_context
+                                    ? <span className="text-primary-700 dark:text-primary-300"><span className="text-xs font-bold uppercase tracking-wider">Topic:</span> {conv.subject_context}</span>
+                                    : 'Start your conversation...'}
                             </p>
                           </div>
                         </div>
@@ -351,16 +354,16 @@ export default function Chat() {
                      }}
                      className={`w-full p-3 rounded-2xl transition-all flex items-center space-x-3 border ${
                        isCreatingBroadcast
-                        ? 'bg-pink-500/10 border-pink-500/30'
+                        ? 'bg-primary-500/10 border-primary-500/30'
                         : 'bg-slate-100 dark:bg-white/[0.02] hover:bg-slate-200 dark:hover:bg-white/[0.05] border-slate-200 dark:border-white/5'
                      }`}
                    >
-                     <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-pink-500 to-amber-500 flex items-center justify-center text-white shadow-md shadow-pink-500/20">
+                     <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-primary-400 to-primary-700 flex items-center justify-center text-white shadow-md shadow-primary-500/20">
                         <Plus size={22} />
                      </div>
                      <div className="text-left">
-                        <p className="font-bold text-white text-sm">New Broadcast</p>
-                        <p className="text-[11px] text-surface-400">Post department bulletin</p>
+                        <p className="text-sm font-bold text-slate-900 dark:text-white">New Broadcast</p>
+                        <p className="text-xs text-surface-400">Post department bulletin</p>
                      </div>
                    </button>
                 )}
@@ -380,23 +383,23 @@ export default function Chat() {
                     }}
                     className={`w-full p-3 rounded-2xl transition-all text-left flex items-start space-x-3 relative border ${
                       activeAnnouncement === ann
-                        ? 'bg-pink-500/10 border-pink-500/30 shadow-md'
+                        ? 'bg-primary-500/10 border-primary-500/30 shadow-md'
                         : 'border-transparent hover:bg-slate-100 dark:hover:bg-white/[0.03]'
                     }`}
                   >
-                    <div className="w-11 h-11 rounded-xl bg-pink-500/10 border border-pink-500/20 flex items-center justify-center text-pink-400 relative flex-shrink-0">
+                    <div className="w-11 h-11 rounded-xl bg-primary-500/10 border border-primary-500/20 flex items-center justify-center text-primary-600 dark:text-primary-300 relative flex-shrink-0">
                       <Megaphone size={18} />
                     </div>
                     <div className="min-w-0 flex-1 relative flex flex-col justify-center">
                       <div className="flex justify-between items-start">
                         <p className="text-sm font-bold text-slate-900 dark:text-white font-mono truncate">{ann.sender_anonymous_id || 'Faculty Broadcast'}</p>
                         {!readAnnouncements.includes(ann.id) && (
-                          <span className="w-2 h-2 bg-pink-500 rounded-full flex-shrink-0 mt-1 ml-2"></span>
+                          <span className="w-2 h-2 bg-primary-500 rounded-full flex-shrink-0 mt-1 ml-2"></span>
                         )}
                       </div>
                       <div className="flex justify-between items-center mt-1">
                         <p className="text-xs text-slate-500 dark:text-surface-400 truncate">{ann.message}</p>
-                        <p className="text-[10px] font-mono text-slate-400 dark:text-surface-500 ml-2 whitespace-nowrap">{new Date(ann.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
+                        <p className="text-xs font-mono text-slate-400 dark:text-surface-500 ml-2 whitespace-nowrap">{new Date(ann.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
                       </div>
                     </div>
                   </button>
@@ -405,7 +408,7 @@ export default function Chat() {
                 {!isLoading && announcements.length === 0 && (
                    <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
                     <div className="w-12 h-12 bg-slate-100 dark:bg-white/5 rounded-2xl flex items-center justify-center mb-3 border border-slate-200 dark:border-white/5">
-                      <Megaphone className="w-6 h-6 text-pink-500/80" />
+                      <Megaphone className="w-6 h-6 text-primary-500/80 dark:text-primary-300" />
                     </div>
                     <p className="text-xs text-slate-500 dark:text-surface-400">No broadcasts yet.</p>
                   </div>
@@ -432,10 +435,10 @@ export default function Chat() {
                   animate={{ scale: 1, opacity: 1 }}
                   className="max-w-2xl w-full text-center"
                 >
-                   <div className="w-20 h-20 bg-gradient-to-br from-pink-500/20 to-amber-500/20 border border-pink-500/30 rounded-3xl flex items-center justify-center mx-auto mb-6 text-pink-500 shadow-xl shadow-pink-500/10">
+                   <div className="w-20 h-20 bg-gradient-to-br from-primary-500/20 to-primary-700/20 border border-primary-500/30 rounded-3xl flex items-center justify-center mx-auto mb-6 text-primary-600 dark:text-primary-300 shadow-xl shadow-primary-500/10">
                       <Megaphone size={36} />
                    </div>
-                   <h2 className="text-2xl font-bold text-white mb-2">Create Faculty Broadcast</h2>
+                   <h2 className="mb-2 text-2xl font-bold text-slate-900 dark:text-white">Create Faculty Broadcast</h2>
                    <p className="text-surface-400 mb-8 text-sm">Send an official bulletin instantly to all students in your academic department.</p>
 
                    <div className="glass-card-brand p-6 rounded-3xl shadow-2xl text-left border border-white/10">
@@ -443,11 +446,11 @@ export default function Chat() {
                         value={broadcastMsg}
                         onChange={(e) => setBroadcastMsg(e.target.value)}
                         placeholder="Type your official broadcast message here..."
-                        className="w-full h-40 bg-surface-50 dark:bg-[#09090e] border border-surface-200 dark:border-white/10 rounded-2xl p-4 text-surface-900 dark:text-white placeholder:text-surface-500 focus:ring-2 focus:ring-pink-500 outline-none resize-none text-sm leading-relaxed"
+                        className="w-full h-40 bg-surface-50 dark:bg-[#09090e] border border-surface-200 dark:border-white/10 rounded-2xl p-4 text-surface-900 dark:text-white placeholder:text-surface-500 focus:ring-2 focus:ring-primary-500 outline-none resize-none text-sm leading-relaxed"
                       />
                       <div className="pt-4 flex items-center justify-between border-t border-surface-200 dark:border-white/10 mt-4">
                          <span className="text-xs text-surface-400 flex items-center gap-1.5">
-                           <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
+                           <span className="w-2 h-2 rounded-full bg-eucalyptus-400"></span>
                            Encrypted & Verified Faculty Transmission
                          </span>
                          <button
@@ -470,17 +473,17 @@ export default function Chat() {
                   className="max-w-2xl w-full"
                 >
                    <div className="glass-card-brand rounded-3xl overflow-hidden border border-white/10 shadow-2xl">
-                      <div className="p-8 text-center relative overflow-hidden" style={{ background: 'linear-gradient(135deg, rgba(236,72,153,0.2), rgba(239,68,68,0.15), rgba(245,158,11,0.1))' }}>
-                         <div className="w-16 h-16 bg-gradient-to-tr from-pink-500 to-amber-500 rounded-2xl flex items-center justify-center text-white mx-auto mb-4 shadow-lg shadow-pink-500/20">
+                      <div className="p-8 text-center relative overflow-hidden" style={{ background: 'linear-gradient(135deg, rgba(108,122,137,0.2), rgba(89,102,116,0.15), rgba(65,76,87,0.1))' }}>
+                         <div className="w-16 h-16 bg-gradient-to-tr from-primary-400 to-primary-700 rounded-2xl flex items-center justify-center text-white mx-auto mb-4 shadow-lg shadow-primary-500/20">
                             <Megaphone size={28} />
                          </div>
-                         <span className="inline-block px-3 py-1 bg-pink-500/20 border border-pink-500/30 text-pink-400 text-[10px] font-bold uppercase tracking-widest rounded-full">
+                         <span className="inline-block px-3 py-1 bg-primary-500/20 border border-primary-500/30 text-primary-700 dark:text-primary-300 text-xs font-bold uppercase tracking-widest rounded-full">
                            Official Department Broadcast
                          </span>
                       </div>
 
                       <div className="p-8">
-                         <p className="text-surface-200 text-base leading-relaxed whitespace-pre-wrap mb-8">
+                         <p className="text-slate-700 dark:text-surface-200 text-base leading-relaxed whitespace-pre-wrap mb-8">
                             {activeAnnouncement.message}
                          </p>
 
@@ -494,8 +497,8 @@ export default function Chat() {
                                  />
                                </div>
                                <div>
-                                 <p className="text-sm font-bold text-white font-mono">{activeAnnouncement.sender_anonymous_id || 'System Admin'}</p>
-                                 <p className="text-xs text-pink-400 capitalize">{activeAnnouncement.sender_role || 'Faculty Member'}</p>
+                                 <p className="text-sm font-bold text-slate-900 dark:text-white font-mono">{activeAnnouncement.sender_anonymous_id || 'System Admin'}</p>
+                                 <p className="text-xs text-primary-700 dark:text-primary-300 capitalize">{activeAnnouncement.sender_role || 'Faculty Member'}</p>
                                </div>
                             </div>
                             <span className="text-xs text-surface-400 font-mono">
@@ -509,19 +512,40 @@ export default function Chat() {
           ) : activePeer ? (
              /* SCENARIO 3: Active Chat */
              <div className="w-full h-full flex flex-col">
-                <ChatBox
-                  key={(activePeer.conversation_id || activePeer.anonymous_id) + chatMode}
-                  peer={activePeer}
-                  onClose={() => setActivePeer(null)}
-                  initialMode={chatMode}
-                  isInline={true}
-                />
+                <div className="flex items-center justify-between gap-2 border-b border-slate-200 dark:border-white/10 bg-white/80 dark:bg-[#111118]/90 px-4 py-2">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Chat Mode</span>
+                  <div className="flex items-center gap-1.5">
+                    {modes.map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setChatMode(m.id)}
+                        className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
+                          chatMode === m.id
+                            ? 'bg-primary-600 text-white'
+                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10'
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex-1 min-h-0">
+                  <ChatBox
+                    key={(activePeer.conversation_id || activePeer.anonymous_id) + chatMode}
+                    peer={activePeer}
+                    onClose={() => setActivePeer(null)}
+                    initialMode={chatMode}
+                    isInline={true}
+                  />
+                </div>
              </div>
           ) : (
               /* SCENARIO 4: Empty State (Default) */
              <div className="w-full h-full flex flex-col items-center justify-center text-center p-8 bg-slate-50 dark:bg-[#09090e]">
-                <div className="w-24 h-24 mb-6 rounded-3xl bg-gradient-to-br from-pink-500/20 via-red-500/10 to-amber-500/20 border border-pink-500/30 flex items-center justify-center shadow-xl shadow-pink-500/10">
-                   <MessageSquare className="w-12 h-12 text-pink-500" />
+                <div className="w-24 h-24 mb-6 rounded-3xl bg-gradient-to-br from-primary-500/20 via-primary-400/10 to-primary-700/20 border border-primary-500/30 flex items-center justify-center shadow-xl shadow-primary-500/10">
+                   <MessageSquare className="w-12 h-12 text-primary-600 dark:text-primary-300" />
                 </div>
                 <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">
                   Peer<span className="brand-text">Bridge</span> Secure Messenger
@@ -531,7 +555,7 @@ export default function Chat() {
                 </p>
 
                 <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-200/70 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-xs text-slate-600 dark:text-surface-400 font-mono">
-                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                   <span className="w-2 h-2 rounded-full bg-eucalyptus-400 animate-pulse"></span>
                    Zero-Knowledge Anonymous Encryption Active
                 </div>
              </div>

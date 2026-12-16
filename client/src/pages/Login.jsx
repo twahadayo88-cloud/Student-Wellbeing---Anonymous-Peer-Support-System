@@ -70,7 +70,7 @@ export default function Login() {
         >
           <source src="/signin_and_login.mp4" type="video/mp4" />
         </video>
-        <div className="absolute inset-0 bg-gradient-to-br from-slate-950/30 via-slate-950/25 to-purple-950/35" />
+        <div className="absolute inset-0 bg-gradient-to-br from-slate-950/30 via-slate-950/25 to-soot-950/35" />
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
           <div className="orb orb-pink w-80 h-80 top-1/4 right-1/4 opacity-40" />
           <div className="orb orb-red w-64 h-64 bottom-1/4 left-1/4 opacity-30" style={{ animationDelay: '3s' }} />
@@ -86,7 +86,7 @@ export default function Login() {
             {/* Header */}
             <div className="text-center mb-8">
               <div className="w-14 h-14 rounded-2xl mx-auto mb-5 flex items-center justify-center text-white font-black text-lg shadow-brand"
-                style={{ background: 'linear-gradient(135deg, #ec4899, #ef4444, #f59e0b)' }}>
+                style={{ background: 'linear-gradient(135deg, #6c7a89, #596674, #414c57)' }}>
                 PB
               </div>
               <h1 className="text-2xl font-black text-slate-900 dark:text-white">Welcome back</h1>
@@ -134,7 +134,7 @@ export default function Login() {
                   <label htmlFor="login-password" className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     Password
                   </label>
-                  <Link to="/forgot-password" className="text-xs font-semibold hover:underline" style={{ color: '#ec4899' }}>
+                  <Link to="/forgot-password" className="text-xs font-semibold hover:underline" style={{ color: '#6c7a89' }}>
                     Forgot password?
                   </Link>
                 </div>
@@ -193,14 +193,14 @@ export default function Login() {
 
             <p className="text-center text-sm text-slate-500 dark:text-slate-400">
               Don&apos;t have an account?{' '}
-              <Link to="/register" className="font-bold hover:underline" style={{ color: '#ec4899' }}>
+              <Link to="/register" className="font-bold hover:underline" style={{ color: '#6c7a89' }}>
                 Sign up free
               </Link>
             </p>
 
             {/* Privacy note */}
             <p className="text-center text-xs text-slate-400 dark:text-slate-500 mt-5 flex items-center justify-center gap-1.5">
-              <svg className="w-3.5 h-3.5 text-emerald-500" fill="currentColor" viewBox="0 0 20 20">
+              <svg className="w-3.5 h-3.5 text-eucalyptus-600" fill="currentColor" viewBox="0 0 20 20">
                 <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
               </svg>
               Your identity remains fully anonymous

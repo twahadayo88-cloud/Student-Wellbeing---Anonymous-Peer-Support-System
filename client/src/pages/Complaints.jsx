@@ -18,10 +18,10 @@ const CATEGORIES = [
 ];
 
 const STATUS_BADGE = {
-  open:         { label: 'Open',          cls: 'bg-amber-500/10 text-amber-500 border border-amber-500/20' },
-  under_review: { label: 'Under Review',  cls: 'bg-blue-500/10 text-blue-400 border border-blue-500/20' },
-  escalated:    { label: 'Escalated',     cls: 'bg-pink-500/10 text-pink-500 border border-pink-500/20' },
-  resolved:     { label: 'Resolved',      cls: 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' },
+  open:         { label: 'Open',          cls: 'bg-mist-500/10 text-mist-700 dark:text-mist-300 border border-mist-500/20' },
+  under_review: { label: 'Under Review',  cls: 'bg-eucalyptus-500/10 text-eucalyptus-600 dark:text-eucalyptus-300 border border-eucalyptus-500/20' },
+  escalated:    { label: 'Escalated',     cls: 'bg-soot-500/10 text-soot-600 dark:text-soot-300 border border-soot-500/20' },
+  resolved:     { label: 'Resolved',      cls: 'bg-eucalyptus-500/10 text-eucalyptus-600 dark:text-eucalyptus-300 border border-eucalyptus-500/20' },
   rejected:     { label: 'Rejected',      cls: 'bg-surface-500/10 text-surface-400 border border-surface-500/20' },
   dismissed:    { label: 'Dismissed',     cls: 'bg-surface-500/10 text-surface-400 border border-surface-500/20' },
 };
@@ -29,7 +29,7 @@ const STATUS_BADGE = {
 const StatusBadge = ({ status }) => {
   const s = STATUS_BADGE[status] || STATUS_BADGE.open;
   return (
-    <span className={`inline-block text-[11px] font-mono font-semibold px-2.5 py-0.5 rounded-full ${s.cls}`}>
+    <span className={`inline-block text-xs font-mono font-semibold px-2.5 py-0.5 rounded-full ${s.cls}`}>
       {s.label}
     </span>
   );
@@ -81,7 +81,7 @@ const SubmitForm = ({ onSubmitted }) => {
           value={anonymousId}
           onChange={e => setAnonymousId(e.target.value)}
         />
-        <p className="text-[11px] text-surface-500 mt-1">Find this in the peer&apos;s profile or chat header.</p>
+        <p className="text-xs text-surface-500 mt-1">Find this in the peer&apos;s profile or chat header.</p>
       </div>
 
       <div>
@@ -130,7 +130,7 @@ const SubmitForm = ({ onSubmitted }) => {
           value={reason}
           onChange={e => setReason(e.target.value)}
         />
-        <p className="text-[11px] font-mono text-slate-500 dark:text-surface-500 text-right mt-1">{reason.length}/1000</p>
+        <p className="text-xs font-mono text-slate-500 dark:text-surface-500 text-right mt-1">{reason.length}/1000</p>
       </div>
 
       <button
@@ -165,15 +165,41 @@ const MyComplaints = ({ refresh }) => {
   return (
     <ul className="space-y-3">
       {complaints.map(c => (
-        <li key={c.id} className="rounded-2xl p-4 bg-white dark:bg-[#111118] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white">
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-sm font-bold text-surface-900 dark:text-white capitalize">
-              {c.category?.replace(/_/g, ' ')}
-            </span>
-            <StatusBadge status={c.status} />
+        <li key={c.id} className="rounded-2xl p-4 bg-white dark:bg-[#111118] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-mono font-bold text-slate-500 dark:text-surface-400">#{c.id}</span>
+              <span className="text-sm font-bold text-surface-900 dark:text-white capitalize">
+                {c.category?.replace(/_/g, ' ')}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="inline-block text-xs font-mono px-2 py-0.5 rounded-full bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-surface-300 border border-slate-200 dark:border-white/10">
+                {Number(c.level) === 2 ? 'Level 2 · Higher Authority' : 'Level 1 · Faculty'}
+              </span>
+              {c.priority === 'high' && (
+                <span className="inline-block text-xs font-semibold px-2 py-0.5 rounded-full bg-soot-600/10 text-soot-600 border border-soot-500/20">
+                  High Priority
+                </span>
+              )}
+              <StatusBadge status={c.status} />
+            </div>
           </div>
-          <p className="text-xs text-slate-600 dark:text-surface-300 line-clamp-2 mt-1 leading-relaxed">{c.reason}</p>
-          <p className="text-[11px] font-mono text-slate-400 dark:text-surface-400 mt-2">{new Date(c.created_at).toLocaleDateString()}</p>
+          <p className="text-xs text-slate-600 dark:text-surface-300 leading-relaxed">{c.reason}</p>
+          {c.evidence_ref && (
+            <p className="text-xs font-mono text-slate-500 dark:text-surface-400">
+              Evidence: {c.evidence_ref}
+            </p>
+          )}
+          {c.faculty_note && (
+            <div className="rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-3 py-2 text-xs text-slate-700 dark:text-surface-300">
+              <span className="font-semibold">Review note:</span> {c.faculty_note}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-slate-400 dark:text-surface-400 pt-1">
+            <span>Filed {new Date(c.created_at).toLocaleDateString()}</span>
+            {c.resolved_at && <span>Closed {new Date(c.resolved_at).toLocaleDateString()}</span>}
+          </div>
         </li>
       ))}
     </ul>
@@ -210,7 +236,7 @@ const Complaints = () => {
   return (
     <>
       <Sidebar />
-      <div className="min-h-screen bg-slate-50 dark:bg-[#09090e] px-4 pt-6 pb-12 ml-16 sm:ml-64 transition-colors">
+      <div className="min-h-screen bg-[#F2EFE2] dark:bg-[#1D2324] px-4 pt-6 pb-12 ml-16 sm:ml-64 transition-colors">
       <div className="max-w-2xl mx-auto w-full space-y-7">
         {/* PAGE HEADER (standardized) */}
         <PageHeader
@@ -219,10 +245,10 @@ const Complaints = () => {
           myId={user?.anonymous_id}
         />
 
-        <div className="flex items-start gap-3 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 rounded-2xl px-5 py-4">
-          <ShieldAlert className="w-5 h-5 text-rose-500 dark:text-rose-400 shrink-0 mt-0.5" />
-          <p className="text-xs text-rose-800 dark:text-rose-300 leading-relaxed">
-            <strong>Genuine emergencies</strong> must be reported immediately to university campus security or real-world emergency responders.
+        <div className="flex items-start gap-3 bg-soot-50 dark:bg-soot-950/30 border border-soot-300 dark:border-soot-800/50 rounded-2xl px-5 py-4">
+          <ShieldAlert className="w-5 h-5 text-soot-600 dark:text-soot-400 shrink-0 mt-0.5" />
+          <p className="text-xs text-soot-800 dark:text-soot-300 leading-relaxed">
+            <strong>Genuine emergencies:</strong> PeerBridge does not provide emergency response or crisis dispatch. If someone is in immediate danger, contact local emergency services (e.g., 15 / 1122 / 911) or university campus security right away.
           </p>
         </div>
 
@@ -261,7 +287,9 @@ const Complaints = () => {
         </p>
       </div>
       </div>
-      <Footer />
+      <div className="ml-16 sm:ml-64">
+        <Footer />
+      </div>
     </>
   );
 };

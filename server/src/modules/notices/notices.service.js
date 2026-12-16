@@ -59,9 +59,7 @@ async function createPost(user, input) {
   }
   assertSafeText(`${input.title}\n${input.body}`);
 
-  const safety = isOfficial
-    ? { severity: 'low', isFlagged: false, matchedTerms: [] }
-    : await contentSafety.analyzeContent(`${input.title}\n${input.body}`);
+  const safety = await contentSafety.analyzeContent(`${input.title}\n${input.body}`, { useAi: true });
   const status = safety.severity === 'high' ? 'rejected' : safety.severity === 'medium' ? 'held' : 'published';
   const [result] = await query(
     `INSERT INTO notice_posts
@@ -126,6 +124,14 @@ async function listPosts(user, filters = {}) {
     conditions.push('(p.title LIKE ? OR p.body LIKE ?)');
     params.push(`%${filters.search}%`, `%${filters.search}%`);
   }
+  if (filters.dateFrom) {
+    conditions.push('p.created_at >= ?');
+    params.push(filters.dateFrom);
+  }
+  if (filters.dateTo) {
+    conditions.push('p.created_at < DATE_ADD(?, INTERVAL 1 DAY)');
+    params.push(filters.dateTo);
+  }
 
   const hasNearby = Number.isFinite(filters.latitude) && Number.isFinite(filters.longitude);
   const distance = hasNearby
@@ -144,9 +150,11 @@ async function listPosts(user, filters = {}) {
             p.views_count, p.expires_at, p.created_at,
             u.role AS author_role, pr.anonymous_id AS author_anonymous_id,
             ${distance} AS distance_km,
-            (SELECT COUNT(*) FROM notice_reactions r WHERE r.post_id = p.id) AS reaction_count,
+            (SELECT COUNT(*) FROM notice_reactions r WHERE r.post_id = p.id AND r.reaction = 'helpful') AS helpful_count,
+            (SELECT COUNT(*) FROM notice_reactions r WHERE r.post_id = p.id AND r.reaction = 'interesting') AS interesting_count,
+            (SELECT COUNT(*) FROM notice_reactions r WHERE r.post_id = p.id AND r.reaction = 'important') AS important_count,
             (SELECT COUNT(*) FROM notice_saves s WHERE s.post_id = p.id) AS save_count,
-            EXISTS(SELECT 1 FROM notice_reactions mine WHERE mine.post_id = p.id AND mine.user_id = ? AND mine.reaction = 'like') AS liked_by_me,
+            (SELECT mine.reaction FROM notice_reactions mine WHERE mine.post_id = p.id AND mine.user_id = ? LIMIT 1) AS my_reaction,
             EXISTS(SELECT 1 FROM notice_saves mine WHERE mine.post_id = p.id AND mine.user_id = ?) AS saved_by_me
      FROM notice_posts p
      JOIN users u ON u.id = p.user_id
@@ -198,9 +206,15 @@ async function reportPost(postId, reporterId, reason) {
 }
 
 async function setReaction(postId, userId, reaction) {
-  if (!['like', 'interested'].includes(reaction)) throw AppError.badRequest('Unsupported reaction.');
+  if (reaction !== null && !['helpful', 'interesting', 'important'].includes(reaction)) {
+    throw AppError.badRequest('Unsupported reaction.');
+  }
   const [post] = await query("SELECT id FROM notice_posts WHERE id = ? AND status = 'published'", [postId]);
   if (!post.length) throw AppError.notFound('Published post not found.');
+  if (reaction === null) {
+    await query('DELETE FROM notice_reactions WHERE post_id = ? AND user_id = ?', [postId, userId]);
+    return;
+  }
   await query(
     `INSERT INTO notice_reactions (post_id, user_id, reaction)
      VALUES (?, ?, ?)

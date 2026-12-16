@@ -35,6 +35,7 @@ router.get('/violations', adminController.getViolations);
 router.get('/audit-logs', adminController.getAuditLogs);
 router.get('/repeat-offenders', adminController.getRepeatOffenders);
 router.get('/security/signals', adminController.getSecuritySignals);
+router.post('/security/invalidate-sessions', adminController.invalidateAllSessions);
 router.get('/appeals', adminController.getPendingAppeals);
 router.patch('/appeals/:id', adminController.reviewAppeal);
 router.get('/moderation/rules', adminController.getModerationRules);
@@ -43,23 +44,18 @@ router.patch('/moderation/rules/:id', adminController.updateModerationRule);
 router.delete('/moderation/rules/:id', adminController.deleteModerationRule);
 router.get('/policy-reviews', adminController.getPolicyReviews);
 router.post('/policy-reviews', adminController.recordPolicyReview);
-router.get('/repeat-offenders', adminController.getRepeatOffenders);
-router.get('/security/signals', adminController.getSecuritySignals);
-router.get('/appeals', adminController.getPendingAppeals);
-router.patch('/appeals/:id', adminController.reviewAppeal);
-router.get('/moderation/rules', adminController.getModerationRules);
-router.post('/moderation/rules', adminController.createModerationRule);
-router.patch('/moderation/rules/:id', adminController.updateModerationRule);
-router.delete('/moderation/rules/:id', adminController.deleteModerationRule);
-router.get('/policy-reviews', adminController.getPolicyReviews);
-router.post('/policy-reviews', adminController.recordPolicyReview);
-
 
 /**
  * @route   PATCH /api/admin/users/:id/role
  * @desc    Update user role
  */
 router.patch('/users/:id/role', adminController.updateRole);
+
+/**
+ * @route   PATCH /api/admin/users/:id/behavior-score
+ * @desc    Manual behavior score override with justification logging
+ */
+router.patch('/users/:id/behavior-score', adminController.overrideBehaviorScore);
 
 /**
  * @route   PATCH /api/admin/users/:id/unlock

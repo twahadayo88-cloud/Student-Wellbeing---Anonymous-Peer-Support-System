@@ -1,7 +1,7 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
-const { query } = require('../../config/db.config');
+const { query, pool } = require('../../config/db.config');
 const env = require('../../config/env.config');
 const { ROLES } = require('../../utils/constants');
 
@@ -36,31 +36,47 @@ function generateAdvancedAnonymousId() {
 }
 
 async function registerUser(email, password) {
-  // Enforce high-entropy salt for production compliance
   const passwordHash = await bcrypt.hash(password, 12);
-  const role = determineRoleFromEmail(email);
+  const normalizedEmail = email.toLowerCase();
+  const role = determineRoleFromEmail(normalizedEmail);
 
-  const [userResult] = await query(
-    'INSERT INTO users (email, password_hash, role) VALUES (?, ?, ?)',
-    [email.toLowerCase(), passwordHash, role]
-  );
-  
-  const userId = userResult.insertId;
-  const anonymousId = generateAdvancedAnonymousId();
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
 
-  // 1. Map into anonymous_id_map table
-  await query(
-    'INSERT INTO anonymous_id_map (user_id, anonymous_id) VALUES (?, ?)',
-    [userId, anonymousId]
-  );
+    const [userResult] = await connection.execute(
+      'INSERT INTO users (email, password_hash, role) VALUES (?, ?, ?)',
+      [normalizedEmail, passwordHash, role]
+    );
+    const userId = userResult.insertId;
 
-  // 2. Store directly in profiles for fast loopups
-  await query(
-    'INSERT INTO profiles (user_id, anonymous_id) VALUES (?, ?)',
-    [userId, anonymousId]
-  );
+    let anonymousId = null;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const candidate = generateAdvancedAnonymousId();
+      try {
+        await connection.execute(
+          'INSERT INTO anonymous_id_map (user_id, anonymous_id) VALUES (?, ?)',
+          [userId, candidate]
+        );
+        await connection.execute(
+          'INSERT INTO profiles (user_id, anonymous_id) VALUES (?, ?)',
+          [userId, candidate]
+        );
+        anonymousId = candidate;
+        break;
+      } catch (err) {
+        if (err.code !== 'ER_DUP_ENTRY' || attempt === 4) throw err;
+      }
+    }
 
-  return { id: userId, email: email.toLowerCase(), role, anonymous_id: anonymousId };
+    await connection.commit();
+    return { id: userId, email: normalizedEmail, role, anonymous_id: anonymousId };
+  } catch (err) {
+    await connection.rollback();
+    throw err;
+  } finally {
+    connection.release();
+  }
 }
 
 async function verifyPassword(plainPassword, hashedPassword) {
@@ -80,6 +96,29 @@ async function incrementFailedAttempts(userId) {
       'UPDATE users SET is_locked = true, lock_until = ? WHERE id = ?',
       [lockUntil, userId]
     );
+    try {
+      const [[lockedStats]] = await query(
+        'SELECT COUNT(*) AS recent_locks FROM users WHERE is_locked = 1 AND lock_until > NOW()'
+      );
+      if (Number(lockedStats?.recent_locks || 0) >= 3) {
+        await query(
+          'INSERT INTO audit_logs (user_id, action, target_type, target_id, severity, details) VALUES (?, ?, ?, ?, ?, ?)',
+          [userId, 'BREACH_SIGNAL_DETECTED', 'security', String(userId), 'HIGH', JSON.stringify({ recent_locks: lockedStats.recent_locks })]
+        );
+        const { getIO } = require('../../config/socket.config');
+        const io = getIO();
+        if (io) {
+          io.to('admin_room').emit('safety:alert', {
+            content_type: 'breach_signal',
+            severity: 'HIGH',
+            recent_locks: lockedStats.recent_locks,
+            timestamp: new Date(),
+          });
+        }
+      }
+    } catch {
+      // Non-fatal
+    }
     return true; // Account just got locked
   }
   
@@ -127,7 +166,12 @@ async function verifyOTP(userId, otp) {
   );
   
   const user = rows[0];
-  if (!user || user.otp_code !== otp || new Date(user.otp_expires_at) < new Date()) {
+  if (user && user.is_locked && user.lock_until && new Date(user.lock_until) > new Date()) {
+    return { valid: false, locked: true };
+  }
+
+  const isOtpFormat = typeof user?.otp_code === 'string' && /^\d{6}$/.test(user.otp_code);
+  if (!user || !isOtpFormat || user.otp_code !== otp || new Date(user.otp_expires_at) < new Date()) {
     // Increment failed attempts for OTP brute force protection
     await query('UPDATE users SET otp_failed_attempts = otp_failed_attempts + 1 WHERE id = ?', [userId]);
     
@@ -139,17 +183,21 @@ async function verifyOTP(userId, otp) {
     return { valid: false, locked: false };
   }
 
-  // OTP is valid. Clear it immediately (one-time use)
+  // OTP is valid. Mark verified for a 10-minute reset window (one-time use)
+  const verifiedWindow = new Date(Date.now() + 10 * 60 * 1000);
   await query(
-    'UPDATE users SET otp_code = NULL, otp_expires_at = NULL, otp_failed_attempts = 0 WHERE id = ?',
-    [userId]
+    "UPDATE users SET otp_code = 'VERIFIED', otp_expires_at = ?, otp_failed_attempts = 0 WHERE id = ?",
+    [verifiedWindow, userId]
   );
   return { valid: true, locked: false };
 }
 
 async function resetUserPassword(userId, newPassword) {
   const passwordHash = await bcrypt.hash(newPassword, 12);
-  await query('UPDATE users SET password_hash = ?, failed_attempts = 0, is_locked = false, lock_until = NULL WHERE id = ?', [passwordHash, userId]);
+  await query(
+    'UPDATE users SET password_hash = ?, otp_code = NULL, otp_expires_at = NULL, otp_failed_attempts = 0, failed_attempts = 0, is_locked = false, lock_until = NULL WHERE id = ?',
+    [passwordHash, userId]
+  );
   await query('DELETE FROM blacklisted_tokens WHERE user_id = ?', [userId]);
 }
 

@@ -22,8 +22,8 @@ const createRequest = asyncHandler(async (req, res) => {
 });
 
 const getRequests = asyncHandler(async (req, res) => {
-  const { subject } = req.query;
-  const requests = await academicService.getOpenRequests(subject);
+  const { subject, search } = req.query;
+  const requests = await academicService.getOpenRequests(subject, search);
   
   res.status(200).json({
     success: true,
@@ -154,14 +154,24 @@ const getAdminQueue = asyncHandler(async (req, res) => {
 
 const adminApprove = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const [result] = await query("UPDATE academic_requests SET ai_moderation_status = 'clean' WHERE id = ?", [id]);
+  const [result] = await query(
+    "UPDATE academic_requests SET ai_moderation_status = 'clean', appeal_status = IF(appeal_status = 'pending', 'approved', appeal_status) WHERE id = ?",
+    [id]
+  );
+  await query("UPDATE request_appeals SET status = 'approved', reviewed_by = ?, reviewed_at = NOW() WHERE request_id = ? AND status = 'pending'", [req.user.user_id, id]);
+  await query("UPDATE moderation_queue SET status = 'approved', reviewed_by = ?, reviewed_at = NOW() WHERE content_type = 'academic_request' AND content_id = ? AND status = 'pending'", [req.user.user_id, id]);
   if (result.affectedRows) await academicService._offerToNextHelper(id);
   res.status(200).json({ success: true, message: 'Request approved' });
 });
 
 const adminReject = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  await query("UPDATE academic_requests SET ai_moderation_status = 'rejected' WHERE id = ?", [id]);
+  await query(
+    "UPDATE academic_requests SET ai_moderation_status = 'rejected', appeal_status = IF(appeal_status = 'pending', 'rejected', appeal_status) WHERE id = ?",
+    [id]
+  );
+  await query("UPDATE request_appeals SET status = 'rejected', reviewed_by = ?, reviewed_at = NOW() WHERE request_id = ? AND status = 'pending'", [req.user.user_id, id]);
+  await query("UPDATE moderation_queue SET status = 'rejected', reviewed_by = ?, reviewed_at = NOW() WHERE content_type = 'academic_request' AND content_id = ? AND status = 'pending'", [req.user.user_id, id]);
   res.status(200).json({ success: true, message: 'Request rejected' });
 });
 

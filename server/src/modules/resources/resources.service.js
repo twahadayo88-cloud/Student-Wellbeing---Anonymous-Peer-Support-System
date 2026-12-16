@@ -4,7 +4,7 @@ const contentSafety = require('../../services/contentSafety.service');
 const moodService = require('../mood/mood.service');
 
 async function scanMetadata(title, description) {
-  return contentSafety.analyzeContent(`${title}\n${description}`);
+  return contentSafety.analyzeContent(`${title}\n${description}`, { useAi: true });
 }
 
 async function createResource(userId, input, file) {
@@ -32,6 +32,16 @@ async function createResource(userId, input, file) {
       safety.isFlagged ? `${safety.severity}: ${safety.matchedTerms.join(', ')}` : null,
     ]
   );
+  if (safety.isFlagged) {
+    const [[profile]] = await query('SELECT anonymous_id FROM profiles WHERE user_id = ?', [userId]);
+    await query(
+      `INSERT INTO moderation_queue
+         (content_type, content_id, content_text, user_id, anonymous_id, ai_severity, ai_reason)
+       VALUES ('resource', ?, ?, ?, ?, ?, ?)`,
+      [result.insertId, `${input.title}\n${input.description}`, userId, profile?.anonymous_id || null,
+        safety.severity.toUpperCase(), safety.matchedTerms.join(', ')]
+    );
+  }
   return { id: result.insertId, status, flagged: safety.isFlagged };
 }
 

@@ -358,12 +358,12 @@ SMTP_PORT=587
 SMTP_USER=
 SMTP_PASS=
 RATE_LIMIT_WINDOW_MS=900000
-RATE_LIMIT_MAX=100
 MAX_FILE_SIZE=5242880
 LOG_LEVEL=debug
 ```
 
 These are the server variables read by `env.config.js` and related utilities. `GEMINI_API_KEY` and `PERSPECTIVE_API_KEY` are **not used** and are intentionally not listed.
+The general API request limit defaults to 1,000 requests per 15 minutes in development and 100 in production. Set `RATE_LIMIT_MAX` in the server `.env` only when you need a custom limit.
 
 ### Client (`client/.env`)
 ```env

@@ -1,5 +1,17 @@
-﻿import { useState, useEffect, useContext } from 'react';
-import { Moon, Sun, Signal } from 'lucide-react';
+import { useState, useEffect, useContext } from 'react';
+import {
+  Award,
+  BookOpen,
+  HeartHandshake,
+  Inbox,
+  MessageSquare,
+  Moon,
+  Search,
+  Signal,
+  Sparkles,
+  Sun,
+  Users,
+} from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ThemeContext } from '../context/ThemeContext';
@@ -47,8 +59,8 @@ export default function Dashboard() {
   );
   const { updateUser } = useAuth();
   const [socketReady, setSocketReady] = useState(false);
-  const [searchQuery] = useState('');
-  const [departmentFilter] = useState('All areas');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [departmentFilter, setDepartmentFilter] = useState('All areas');
   const [respondingRequestId, setRespondingRequestId] = useState(null);
   const isRequestsView = user?.role === 'student' && searchParams.get('view') === 'requests';
 
@@ -153,7 +165,7 @@ export default function Dashboard() {
     return (
       <>
         <Sidebar />
-        <main className="ml-16 min-h-screen bg-slate-50 pb-12 pt-4 dark:bg-[#09090e] sm:ml-64 sm:pt-6">
+        <main className="ml-16 min-h-screen bg-[#F2EFE2] pb-12 pt-4 dark:bg-[#1D2324] sm:ml-64 sm:pt-6">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <FacultyDashboard user={user} />
           </div>
@@ -170,14 +182,14 @@ export default function Dashboard() {
     return (
       <>
         {user?.role !== 'student' ? <Navbar /> : <Sidebar />}
-        <main className={`min-h-screen pt-20 flex items-center justify-center bg-slate-50 dark:bg-[#09090e] ${user?.role === 'student' ? 'ml-16 sm:ml-64' : ''}`}>
+        <main className={`min-h-screen pt-20 flex items-center justify-center bg-[#F2EFE2] dark:bg-[#1D2324] ${user?.role === 'student' ? 'ml-16 sm:ml-64' : ''}`}>
           <div className="text-center space-y-4">
             <div className="w-14 h-14 rounded-full mx-auto"
-              style={{ border: '3px solid transparent', borderTopColor: '#ec4899', animation: 'spin 0.8s linear infinite' }} />
+              style={{ border: '3px solid transparent', borderTopColor: '#6c7a89', animation: 'spin 0.8s linear infinite' }} />
             <p className="text-slate-600 dark:text-slate-400 font-semibold">
               {connError ? 'Connection lost — Reconnecting...' : 'Connecting to PeerBridge...'}
             </p>
-            {connError && <p className="text-xs text-red-500">{connError}</p>}
+            {connError && <p className="text-xs text-soot-600">{connError}</p>}
           </div>
         </main>
         <div className={user?.role === 'student' ? 'ml-16 sm:ml-64' : ''}>
@@ -188,7 +200,12 @@ export default function Dashboard() {
   }
 
   const incomingCount = pendingRequests.incoming.filter((request) => request.status === 'pending').length;
-  const sidebarRequestCount = incomingCount + pendingRequests.sent.filter((request) => request.status === 'pending').length;
+  const sidebarRequestCount = incomingCount;
+  const availableAreas = [
+    'All areas',
+    ...new Set(recommendations.map((peer) => peer.department).filter(Boolean)),
+  ];
+
   const filteredRecommendations = recommendations.filter((peer) => {
     const searchable = [
       peer.anonymous_id,
@@ -206,8 +223,8 @@ export default function Dashboard() {
     <>
       {user?.role !== 'student' && <Navbar />}
       {user?.role === 'student' && <Sidebar incomingCount={sidebarRequestCount} />}
-      <main className={`min-h-screen pb-16 bg-slate-50 dark:bg-[#09090e] ${user?.role === 'student' ? 'ml-16 pt-4 sm:ml-64 sm:pt-6' : 'pt-20'}`}>
-        <div className="max-w-5xl mx-auto w-full px-4 sm:px-6">
+      <main className={`min-h-screen pb-16 bg-[#F2EFE2] dark:bg-[#1D2324] ${user?.role === 'student' ? 'ml-16 pt-4 sm:ml-64 sm:pt-6' : 'pt-20'}`}>
+        <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
 
           {/* PAGE HEADER (standardized) */}
           {!isRequestsView && <motion.div {...fadeUp(0)}>
@@ -224,7 +241,7 @@ export default function Dashboard() {
                       onClick={toggleTheme}
                       aria-label={`Switch to ${isDark ? 'light' : 'dark'} mode`}
                       title={`Switch to ${isDark ? 'light' : 'dark'} mode`}
-                      className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:border-pink-300 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:border-pink-500/50"
+                      className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:border-primary-300 hover:text-primary-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:border-primary-500/50 dark:hover:text-primary-300"
                     >
                       {isDark ? <Sun size={17} /> : <Moon size={17} />}
                     </button>
@@ -242,27 +259,51 @@ export default function Dashboard() {
             />
           ) : (
           <>
-          {/* --- Hero Graphic Banner + Integrated Bento Metrics --- */}
-          <motion.div {...fadeUp(0.1)} className="max-w-5xl mx-auto w-full overflow-hidden rounded-3xl border border-purple-100 bg-gradient-to-r from-purple-50 via-white to-pink-50 p-6 shadow-xl dark:border-slate-800 dark:from-purple-900/40 dark:via-slate-900 dark:to-pink-900/40 dark:shadow-2xl md:p-8 mb-8">
-            {/* Top Row — Identity & Illustration */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-              <div className="min-w-0">
-                <span className="px-3 py-1 bg-pink-500/10 border border-pink-500/30 text-pink-700 dark:text-pink-400 text-[11px] rounded-full font-semibold mb-2 inline-block">
-                  PeerBridge Network
+          {/* --- Redesigned Student Hero + Integrated Bento Metrics --- */}
+          <motion.div
+            {...fadeUp(0.1)}
+            className="relative mx-auto mb-6 w-full max-w-6xl overflow-hidden rounded-2xl border border-[#98AA9D]/35 bg-[#FAF8F2]/95 p-4 shadow-sm dark:border-[#98AA9D]/20 dark:bg-[#2D3536]/95 md:p-5"
+          >
+            <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-primary-500/15 blur-3xl" />
+            <div className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-accent-500/15 blur-3xl" />
+
+            {/* Top Row — Identity, Quick Actions & Illustration */}
+            <div className="relative z-10 flex flex-col justify-between gap-4 md:flex-row md:items-center">
+              <div className="min-w-0 max-w-2xl">
+                <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-primary-500/30 bg-primary-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary-700 dark:text-primary-200">
+                  <Sparkles className="h-3 w-3 text-accent-600 dark:text-accent-400" />
+                  PeerBridge Student Hub
                 </span>
-                <h2 className="text-xl md:text-2xl font-extrabold text-slate-900 dark:text-white tracking-wide">
-                  Connect &amp; Collaborate with Peer Members
+                <h2 className="font-display text-xl font-bold leading-tight tracking-tight text-slate-900 dark:text-white md:text-2xl">
+                  Connect, Learn &amp; Grow with Verified Peers
                 </h2>
-                <p className="text-xs text-slate-600 dark:text-gray-300 mt-1">
-                  Find top peers, share study materials, and build real-time academic connections.
+                <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                  Discover high-trust study partners, manage peer chat requests, and stay on top of your academic support &amp; wellbeing.
                 </p>
+                <div className="mt-3.5 flex flex-wrap gap-2">
+                  <Link to="/academic" className="btn-primary px-4 py-2 text-xs">
+                    <BookOpen className="h-3.5 w-3.5" />
+                    Ask for Help
+                  </Link>
+                  <Link to="/chat" className="btn-secondary px-4 py-2 text-xs">
+                    <MessageSquare className="h-3.5 w-3.5 text-primary-600 dark:text-primary-300" />
+                    Open Messages
+                  </Link>
+                  <Link to="/mood" className="btn-secondary px-4 py-2 text-xs">
+                    <HeartHandshake className="h-3.5 w-3.5 text-accent-600 dark:text-accent-400" />
+                    Daily Mood Check-in
+                  </Link>
+                </div>
               </div>
+
               {/* Student dashboard video illustration */}
-              <div className="relative w-40 h-40 md:w-48 md:h-48 shrink-0 self-center">
-                <div className="absolute inset-0 rounded-full opacity-40 blur-3xl"
-                  style={{ background: 'radial-gradient(circle, rgba(236,72,153,0.55), rgba(168,85,247,0.25), transparent 70%)' }} />
+              <div className="relative h-36 w-36 shrink-0 self-center md:h-44 md:w-44">
+                <div
+                  className="absolute inset-0 rounded-full opacity-50 blur-2xl animate-pulse-slow"
+                  style={{ background: 'radial-gradient(circle, rgba(79,70,229,0.45), rgba(13,148,136,0.3), transparent 70%)' }}
+                />
                 <video
-                  className="relative h-full w-full rounded-full border border-pink-400/30 object-cover shadow-xl shadow-pink-500/20 motion-reduce:hidden"
+                  className="relative h-full w-full rounded-full border-2 border-primary-400/40 object-cover shadow-xl shadow-primary-700/20 motion-reduce:hidden"
                   autoPlay
                   muted
                   loop
@@ -277,46 +318,135 @@ export default function Dashboard() {
                 </video>
               </div>
             </div>
-            {/* Bottom Row — Integrated Bento Metrics Bar */}
-            <div className="pt-5 border-t border-slate-200 dark:border-white/10 grid grid-cols-2 lg:grid-cols-4 gap-3">
-              <div className="p-3.5 rounded-2xl bg-white/80 border border-slate-200 backdrop-blur-md dark:bg-slate-950/60 dark:border-white/10">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-gray-400">Active Conversations</p>
-                <p className="text-2xl font-black mt-1 text-rose-700 dark:text-pink-400">{conversations.length}</p>
-              </div>
-              <div className="p-3.5 rounded-2xl bg-white/80 border border-slate-200 backdrop-blur-md dark:bg-slate-950/60 dark:border-white/10">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-gray-400">Matching Peers</p>
-                <p className="text-2xl font-black mt-1 text-purple-700 dark:text-purple-400">{recommendations.length}</p>
-              </div>
-              <div className="p-3.5 rounded-2xl bg-white/80 border border-slate-200 backdrop-blur-md dark:bg-slate-950/60 dark:border-white/10">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-gray-400">Pending Requests</p>
-                <p className="text-2xl font-black mt-1 text-amber-700 dark:text-amber-400">{incomingCount}</p>
-              </div>
-              <div className="p-3.5 rounded-2xl bg-white/80 border border-slate-200 backdrop-blur-md dark:bg-slate-950/60 dark:border-white/10">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-gray-400">Badge Tier</p>
-                {myProfile?.badge_tier ? (
-                  <div className="mt-1"><BadgeDisplay tier={myProfile.badge_tier} size="md" /></div>
-                ) : (
-                  <span className="text-lg font-black text-slate-500 dark:text-gray-400">—</span>
-                )}
-              </div>
+
+            {/* Bottom Row — Compact, Attractive Stat Pills */}
+            <div className="relative z-10 mt-6 grid grid-cols-2 gap-3 border-t border-primary-200/70 pt-4 dark:border-white/10 lg:grid-cols-4">
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, delay: 0.12 }}
+                whileHover={{ y: -3, scale: 1.02 }}
+              >
+                <Link
+                  to="/chat"
+                  className="stat-card flex items-center gap-3 rounded-2xl px-3.5 py-2.5 transition hover:border-primary-300 hover:shadow-md dark:hover:border-primary-500/40"
+                >
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-500/15 text-primary-600 dark:text-primary-300">
+                    <MessageSquare className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Active Chats</p>
+                    <p className="font-mono text-xl font-black leading-tight text-primary-600 dark:text-primary-300">{conversations.length}</p>
+                  </div>
+                </Link>
+              </motion.div>
+
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, delay: 0.18 }}
+                whileHover={{ y: -3, scale: 1.02 }}
+                className="stat-card flex items-center gap-3 rounded-2xl px-3.5 py-2.5"
+              >
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-500/15 text-accent-600 dark:text-accent-400">
+                  <Users className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Matching Peers</p>
+                  <p className="font-mono text-xl font-black leading-tight text-accent-600 dark:text-accent-400">{recommendations.length}</p>
+                </div>
+              </motion.div>
+
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, delay: 0.24 }}
+                whileHover={{ y: -3, scale: 1.02 }}
+              >
+                <Link
+                  to="/dashboard?view=requests"
+                  className="stat-card flex items-center gap-3 rounded-2xl px-3.5 py-2.5 transition hover:border-mist-400/50 hover:shadow-md"
+                >
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-mist-500/15 text-mist-700 dark:text-mist-300">
+                    <Inbox className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Requests</p>
+                    <p className="font-mono text-xl font-black leading-tight text-mist-700 dark:text-mist-300">{incomingCount}</p>
+                  </div>
+                </Link>
+              </motion.div>
+
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, delay: 0.3 }}
+                whileHover={{ y: -3, scale: 1.02 }}
+              >
+                <Link
+                  to="/leaderboard"
+                  className="stat-card flex items-center gap-3 rounded-2xl px-3.5 py-2.5 transition hover:border-primary-300 hover:shadow-md"
+                >
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-500/15 text-primary-600 dark:text-primary-300">
+                    <Award className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Badge Tier</p>
+                    <div className="mt-0.5">
+                      {myProfile?.badge_tier ? (
+                        <BadgeDisplay tier={myProfile.badge_tier} size="sm" />
+                      ) : (
+                        <span className="text-sm font-black text-slate-500 dark:text-gray-400">—</span>
+                      )}
+                    </div>
+                  </div>
+                </Link>
+              </motion.div>
             </div>
           </motion.div>
 
 
-          {/* --- Main Content Grid --- */}
-          <div className={`grid grid-cols-1 gap-6 ${user?.role === 'student' ? '' : 'lg:grid-cols-3'}`}>
-
-            {/* --- Recommended Peers (2/3 width) --- */}
-            <div className={user?.role === 'student' ? 'space-y-6' : 'lg:col-span-2 space-y-6'}>
-              <motion.section {...fadeUp(0.3)}>
-                <div className="max-w-xl mx-auto w-full flex flex-col items-center space-y-6 pt-2">
-                  {/* Section Heading */}
-                  <h2 className="w-full text-base font-bold text-slate-800 border-b border-slate-200 pb-2 mb-6 text-left dark:border-slate-800/80 dark:text-gray-200">
-                    Recommended Peers Feed
-                  </h2>
+          {/* --- Recommended Peers (Full Width) --- */}
+          <div className="space-y-6">
+            <div>
+              <motion.section {...fadeUp(0.2)}>
+                <div className="w-full space-y-5 pt-1">
+                  {/* Section Heading + Live Filter Bar */}
+                  <div className="flex flex-col justify-between gap-3 border-b border-slate-200 pb-3 dark:border-white/10 sm:flex-row sm:items-center">
+                    <div>
+                      <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                        Recommended Peers
+                      </h2>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Matched by shared subjects, semester proximity, and trust score
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="relative">
+                        <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                        <input
+                          type="text"
+                          value={searchQuery}
+                          onChange={(e) => setSearchQuery(e.target.value)}
+                          placeholder="Filter peers or subjects..."
+                          className="input-field py-1.5 pl-8 pr-3 text-xs w-44 sm:w-48"
+                        />
+                      </div>
+                      <select
+                        value={departmentFilter}
+                        onChange={(e) => setDepartmentFilter(e.target.value)}
+                        className="input-field py-1.5 px-3 text-xs"
+                        aria-label="Filter peers by department"
+                      >
+                        {availableAreas.map((area) => (
+                          <option key={area} value={area}>{area}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
 
                   {isLoadingMatches ? (
-                    <div className="w-full space-y-6">
+                    <div className="grid w-full grid-cols-1 gap-5 lg:grid-cols-2">
                       {[1, 2, 3].map(i => (
                         <div key={i} className="w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg dark:border-slate-800/90 dark:bg-[#111118] dark:shadow-2xl">
                           <div className="flex items-center gap-3 border-b border-slate-200 bg-slate-50 px-5 py-4 dark:border-slate-800/60 dark:bg-slate-900/30">
@@ -331,13 +461,15 @@ export default function Dashboard() {
                       ))}
                     </div>
                   ) : filteredRecommendations.length > 0 ? (
-                    <div className="w-full space-y-6">
-                      {filteredRecommendations.map((peer) => (
+                    <div className="grid w-full grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+                      {filteredRecommendations.map((peer, idx) => (
                         <motion.div
                           key={peer.anonymous_id}
-                          initial={{ opacity: 0, scale: 0.97 }}
-                          animate={{ opacity: 1, scale: 1 }}
-                          className="w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg transition duration-300 group hover:border-pink-300 dark:border-slate-800/90 dark:bg-[#111118] dark:shadow-2xl dark:hover:border-pink-500/30"
+                          initial={{ opacity: 0, y: 14, scale: 0.98 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          whileHover={{ y: -4 }}
+                          transition={{ duration: 0.3, delay: Math.min(idx * 0.05, 0.3) }}
+                          className="w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition duration-300 group hover:border-primary-300 hover:shadow-lg hover:shadow-primary-700/10 dark:border-white/10 dark:bg-[#111827] dark:shadow-xl dark:hover:border-primary-500/40"
                         >
                           {/* Card Top Header */}
                           <div className="flex justify-between items-center border-b border-slate-200 bg-slate-50 px-5 py-4 dark:border-slate-800/60 dark:bg-slate-900/30">
@@ -361,7 +493,7 @@ export default function Dashboard() {
                               type="button"
                               onClick={() => setSelectedPeerForDetails(peer)}
                               aria-label={`Show ${peer.badge_tier || 'bronze'} badge details`}
-                              className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-900"
+                              className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-900"
                             >
                               <BadgeDisplay tier={peer.badge_tier} size="sm" showLabel={false} />
                             </button>
@@ -383,7 +515,7 @@ export default function Dashboard() {
                           <div className="px-5 pb-5 pt-1">
                             <button
                               onClick={() => setSelectedPeerForRequest(peer)}
-                              className="w-full py-3 bg-gradient-to-r from-pink-500 via-rose-500 to-amber-500 rounded-2xl text-xs font-bold text-white shadow-lg shadow-pink-500/10 hover:opacity-95 transition"
+                              className="w-full rounded-2xl bg-gradient-to-r from-primary-500 via-primary-600 to-primary-700 py-3 text-xs font-bold text-white shadow-lg shadow-primary-700/20 transition hover:opacity-95"
                             >
                               Send Chat Request
                             </button>
@@ -392,154 +524,37 @@ export default function Dashboard() {
                       ))}
                     </div>
                   ) : recommendations.length > 0 ? (
-                    <div className="w-full rounded-2xl border border-slate-200 bg-white p-10 text-center dark:border-slate-800/90 dark:bg-[#111118]">
+                    <div className="col-span-full w-full rounded-2xl border border-slate-200 bg-white p-10 text-center dark:border-white/10 dark:bg-[#111820]">
                       <h3 className="mb-2 text-lg font-bold text-slate-900 dark:text-white">No peers match those filters</h3>
                       <p className="text-sm text-slate-600 dark:text-gray-400">Try a different search or select another area.</p>
                     </div>
                   ) : (
-                    <div className="w-full rounded-2xl border border-slate-200 bg-white p-10 text-center dark:border-slate-800/90 dark:bg-[#111118]">
+                    <div className="col-span-full w-full rounded-2xl border border-slate-200 bg-white p-10 text-center dark:border-white/10 dark:bg-[#111820]">
                       <div className="w-16 h-16 rounded-2xl mx-auto mb-4 flex items-center justify-center"
-                        style={{ background: 'rgba(236,72,153,0.1)', border: '1px solid rgba(236,72,153,0.2)' }}>
-                        <Signal className="w-7 h-7" style={{ color: '#ec4899' }} />
+                        style={{ background: 'rgba(108,122,137,0.1)', border: '1px solid rgba(108,122,137,0.2)' }}>
+                        <Signal className="w-7 h-7" style={{ color: '#6c7a89' }} />
                       </div>
                       <h3 className="font-bold text-slate-900 dark:text-white mb-2 text-lg">No matches yet</h3>
                       <p className="text-slate-600 dark:text-gray-400 text-sm max-w-xs mx-auto">
                         No peer matches available right now. Post an academic help request to get matched.
                       </p>
-                              <Link to="/academic" className="btn-primary mt-5 text-sm px-6 py-2">
-                                Browse Academic Board
-                              </Link>
-                            </div>
-                          )}
-                        </div>
-                      </motion.section>
+                      <Link to="/academic" className="btn-primary mt-5 text-sm px-6 py-2">
+                        Browse Academic Board
+                      </Link>
+                    </div>
+                  )}
+                </div>
+              </motion.section>
             </div>
-
-            {/* --- Sidebar (Requests + Chats) --- */}
-            {user?.role !== 'student' && <div className="space-y-5">
-
-              {/* Chat Requests */}
-              <motion.section {...fadeUp(0.35)} className="glass-card p-5">
-                <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-base font-black text-slate-900 dark:text-white">Chat Requests</h2>
-                  {incomingCount > 0 && (
-                    <span className="badge-pending">
-                      {incomingCount} new
-                    </span>
-                  )}
-                </div>
-
-                <div className="space-y-3">
-                  {pendingRequests.incoming.length === 0 && pendingRequests.sent.length === 0 && (
-                    <p className="text-xs text-slate-500 dark:text-slate-400 text-center py-6">No active requests</p>
-                  )}
-
-                  {pendingRequests.incoming.map(req => (
-                    <div key={req.id || req.request_id} className="p-3.5 rounded-xl"
-                      style={{ background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.2)' }}>
-                      <div className="flex items-center gap-1.5 mb-1.5">
-                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                        <p className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider">Incoming</p>
-                      </div>
-                      <p className="text-xs text-slate-700 dark:text-slate-300 mb-3 italic line-clamp-2">
-                        &ldquo;{req.subject_context}&rdquo;
-                      </p>
-                      {String(req.status || '').toLowerCase() === 'pending' ? (
-                        <div className="flex gap-2">
-                          <button
-                            type="button"
-                            onClick={() => handleResponseToRequest(req.id || req.request_id, 'accepted')}
-                            disabled={respondingRequestId === (req.id || req.request_id)}
-                            className="btn-primary py-1.5 px-3 text-[10px] flex-1 disabled:opacity-60"
-                          >
-                            {respondingRequestId === (req.id || req.request_id) ? 'Updating...' : 'Accept'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleResponseToRequest(req.id || req.request_id, 'declined')}
-                            disabled={respondingRequestId === (req.id || req.request_id)}
-                            className="btn-secondary py-1.5 px-3 text-[10px] flex-1 disabled:opacity-60"
-                          >
-                            Decline
-                          </button>
-                        </div>
-                      ) : (
-                        <p className="text-[10px] font-bold capitalize text-slate-500">Status: {req.status}</p>
-                      )}
-                    </div>
-                  ))}
-
-                  {pendingRequests.sent.map(req => (
-                    <div key={req.id} className="p-3 rounded-xl"
-                      style={{ background: 'rgba(17,17,24,0.4)', border: '1px solid rgba(255,255,255,0.06)' }}>
-                      <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">
-                        Sent to <span className="font-mono brand-text">{req.receiver_anonymous_id}</span>
-                      </p>
-                      <p className="text-[10px] text-slate-600 dark:text-slate-400 capitalize">
-                        Status: <span className={`font-bold ${
-                          req.status === 'accepted' ? 'text-emerald-500' :
-                          req.status === 'declined' ? 'text-red-500' : 'text-amber-500'
-                        }`}>{req.status}</span>
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </motion.section>
-
-              {/* Active Chats */}
-              <motion.section {...fadeUp(0.4)} className="glass-card p-5">
-                <div className="flex justify-between items-center mb-4">
-                  <h2 className="text-base font-black text-slate-900 dark:text-white">Active Chats</h2>
-                  <Link to="/chat" className="text-[10px] font-bold hover:underline" style={{ color: '#ec4899' }}>
-                    View all →
-                  </Link>
-                </div>
-
-                <div className="space-y-2 max-h-[280px] overflow-y-auto">
-                  {conversations.length === 0 ? (
-                    <div className="text-center py-6">
-                      <div className="w-10 h-10 rounded-xl mx-auto mb-2 flex items-center justify-center"
-                        style={{ background: 'rgba(236,72,153,0.08)', border: '1px solid rgba(236,72,153,0.15)' }}>
-                        <svg className="w-5 h-5 text-pink-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-                        </svg>
-                      </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">No active conversations</p>
-                    </div>
-                  ) : (
-                    conversations.map((conv, idx) => (
-                      <button
-                        key={idx}
-                        onClick={() => setActivePeer({
-                          anonymous_id: conv.peer_anonymous_id,
-                          conversation_id: conv.conversation_id,
-                        })}
-                        className="w-full p-3 rounded-xl flex items-center gap-3 text-left hover:bg-slate-100 dark:hover:bg-white/5 transition-colors border border-transparent hover:border-slate-200 dark:hover:border-white/8"
-                      >
-                        <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 bg-gradient-to-br from-pink-500 to-amber-500">
-                          <img src={dicebearUrl(conv.peer_anonymous_id)} alt="peer"
-                            className="w-full h-full object-cover"
-                            onError={(e) => { e.target.style.display = 'none'; }} />
-                        </div>
-                        <span className="text-xs font-bold font-mono brand-text truncate">
-                          {conv.peer_anonymous_id}
-                        </span>
-                        <div className="ml-auto w-2 h-2 rounded-full bg-emerald-500 flex-shrink-0" />
-                      </button>
-                    ))
-                  )}
-                </div>
-              </motion.section>
-            </div>}
           </div>
 
-          {/* --- Quick Actions Strip --- */}
-          {user?.role !== 'student' && <motion.div {...fadeUp(0.5)} className="mt-8 grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {/* --- Quick Actions Strip (kept hidden for student since shortcuts are in right rail) --- */}
+          {false && user?.role !== 'student' && <motion.div {...fadeUp(0.5)} className="mt-8 grid grid-cols-2 sm:grid-cols-4 gap-3">
             {[
-              { to: '/chat', label: 'Messages', icon: 'ðŸ’¬', color: 'from-pink-500/10 to-rose-500/10', border: 'rgba(236,72,153,0.15)' },
-              { to: '/academic', label: 'Academic Board', icon: 'ðŸŽ“', color: 'from-violet-500/10 to-purple-500/10', border: 'rgba(168,85,247,0.15)' },
-              { to: '/mood', label: 'Mood Tracker', icon: 'ðŸŒŸ', color: 'from-amber-500/10 to-yellow-500/10', border: 'rgba(245,158,11,0.15)' },
-              { to: '/leaderboard', label: 'Leaderboard', icon: 'ðŸ†', color: 'from-emerald-500/10 to-teal-500/10', border: 'rgba(16,185,129,0.15)' },
+              { to: '/chat', label: 'Messages', icon: 'ðŸ’¬', color: 'from-primary-500/10 to-primary-700/10', border: 'rgba(108,122,137,0.15)' },
+              { to: '/academic', label: 'Academic Board', icon: 'ðŸŽ“', color: 'from-primary-500/10 to-primary-700/10', border: 'rgba(108,122,137,0.15)' },
+              { to: '/mood', label: 'Mood Tracker', icon: 'ðŸŒŸ', color: 'from-primary-500/10 to-primary-700/10', border: 'rgba(108,122,137,0.15)' },
+              { to: '/leaderboard', label: 'Leaderboard', icon: 'ðŸ†', color: 'from-eucalyptus-500/10 to-mist-500/10', border: 'rgba(152,170,157,0.2)' },
             ].map((action) => (
               <Link key={action.to} to={action.to}
                 className={`glass-card p-4 flex flex-col items-center gap-2 text-center group hover:scale-[1.03] transition-transform`}
@@ -634,7 +649,7 @@ export default function Dashboard() {
                 setSelectedPeerForDetails(null);
                 setSelectedPeerForRequest(selectedPeerForDetails);
               }}
-              className="w-full rounded-xl bg-gradient-to-r from-pink-500 via-rose-500 to-amber-500 py-3 text-sm font-bold text-white hover:opacity-95"
+              className="w-full rounded-xl bg-gradient-to-r from-primary-500 via-primary-600 to-primary-700 py-3 text-sm font-bold text-white shadow-lg shadow-primary-700/20 transition hover:opacity-95"
             >
               Send Chat Request
             </button>

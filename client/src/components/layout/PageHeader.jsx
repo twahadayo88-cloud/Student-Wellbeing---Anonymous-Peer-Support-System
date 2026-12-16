@@ -11,25 +11,25 @@ import { ShieldCheck } from 'lucide-react';
  *  - myId: live anonymous_id of the logged-in user (renders "MY ID" badge)
  *  - actions: optional right-side control nodes (buttons, toggles...)
  */
-export default function PageHeader({ title, subtitle, myId, actions, tone = 'dark' }) {
+export default function PageHeader({ title, subtitle, myId, actions, tone = 'light' }) {
   const isDark = tone === 'dark';
   return (
-    <header className="flex justify-between items-center mb-6 pt-2 gap-4">
-      <div className="min-w-0">
-        <h1 className={`text-2xl font-extrabold tracking-tight truncate ${isDark ? 'text-white' : 'text-slate-900 dark:text-white'}`}>
+    <header className="mb-6 flex flex-col gap-3 pt-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      <div className="min-w-0 flex-1">
+        <h1 className={`truncate text-2xl font-extrabold tracking-tight sm:text-3xl ${isDark ? 'text-white' : 'text-slate-900 dark:text-white'}`}>
           {title}
         </h1>
-        <p className={`text-xs flex items-center gap-1.5 mt-1 ${isDark ? 'text-gray-400' : 'text-slate-500 dark:text-slate-400'}`}>
-          <ShieldCheck className="w-4 h-4 text-emerald-400" />
+        <p className={`mt-1 flex items-center gap-1.5 text-sm ${isDark ? 'text-gray-400' : 'text-slate-600 dark:text-slate-300'}`}>
+          <ShieldCheck className="h-4 w-4 shrink-0 text-eucalyptus-600 dark:text-eucalyptus-400" />
           {subtitle || 'Trust-Based Secure Dashboard'}
         </p>
       </div>
 
       {/* Right Controls */}
-      <div className="flex items-center gap-3 flex-shrink-0">
+      <div className="flex min-w-0 flex-wrap items-center gap-2 sm:flex-shrink-0 sm:justify-end">
         {actions}
         {myId && (
-          <span className="bg-slate-900 border border-pink-500/30 px-3.5 py-1.5 rounded-xl text-xs font-mono text-pink-400 shadow-md whitespace-nowrap">
+          <span className="max-w-full break-all rounded-xl border border-primary-700/40 bg-slate-900 px-3.5 py-1.5 font-mono text-xs text-primary-300 shadow-md sm:whitespace-nowrap">
             MY ID: {myId}
           </span>
         )}

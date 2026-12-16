@@ -10,6 +10,7 @@ router.use(restrictTo(ROLES.ADMIN, ROLES.SUPER_ADMIN));
 
 // Moderation Queue
 router.get('/moderation/queue', safetyController.getModerationQueue);
+router.get('/moderation/facets', safetyController.getModerationQueueFacets);
 router.post('/moderation/:id/approve', safetyController.approveContent);
 router.post('/moderation/:id/reject', safetyController.rejectContent);
 router.post('/moderation/:id/escalate', safetyController.escalateContent);

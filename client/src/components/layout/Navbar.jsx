@@ -2,6 +2,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useContext, useState, useRef, useEffect } from 'react';
 import { ThemeContext } from '../../context/ThemeContext';
 import useAuth from '../../hooks/useAuth';
+import NotificationBell from '../common/NotificationBell';
 
 /** DiceBear Notionists avatar URL generator */
 const dicebearUrl = (seed) =>
@@ -88,9 +89,9 @@ export default function Navbar() {
       ];
 
   return (
-    <nav className="fixed top-0 left-0 right-0 z-50 border-b border-white/8 dark:border-white/5 bg-white/80 dark:bg-[#09090e]/80 backdrop-blur-xl">
+    <nav className="fixed top-0 left-0 right-0 z-50 border-b border-[#98AA9D]/30 dark:border-[#98AA9D]/15 bg-[#F2EFE2]/90 dark:bg-[#1D2324]/90 backdrop-blur-xl">
       {/* Top brand accent line */}
-      <div className="h-[1.5px] w-full bg-gradient-to-r from-transparent via-pink-500 to-transparent opacity-60" />
+      <div className="h-[1.5px] w-full bg-gradient-to-r from-transparent via-primary-500 to-transparent opacity-60" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-15 py-3">
@@ -98,12 +99,12 @@ export default function Navbar() {
           {/* ─── Logo ─── */}
           <Link to="/" className="flex items-center gap-2.5 group" id="nav-logo">
             <div className="relative w-9 h-9 rounded-xl overflow-hidden flex items-center justify-center text-white font-black text-sm shadow-brand group-hover:shadow-brand-lg transition-all duration-300"
-              style={{ background: 'linear-gradient(135deg, #ec4899, #ef4444, #f59e0b)' }}>
+              style={{ background: 'linear-gradient(135deg, #697C70, #4F6056, #2D3536)' }}>
               PB
               <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/20 to-white/0 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
             </div>
             <span className="text-lg font-black text-slate-900 dark:text-white group-hover:text-transparent group-hover:bg-clip-text transition-all duration-300"
-              style={{ '--hover-gradient': 'linear-gradient(135deg, #ec4899, #ef4444, #f59e0b)' }}>
+              style={{ '--hover-gradient': 'linear-gradient(135deg, #697C70, #4F6056, #2D3536)' }}>
               <span className="group-hover:brand-text">PeerBridge</span>
             </span>
           </Link>
@@ -123,8 +124,8 @@ export default function Navbar() {
                         : 'text-slate-600 hover:bg-slate-200 hover:text-slate-950 dark:text-slate-400 dark:hover:bg-slate-700/70 dark:hover:text-white'
                     }`}
                     style={isActive(link.to) ? {
-                      background: 'linear-gradient(135deg, #ec4899, #ef4444, #f59e0b)',
-                      boxShadow: '0 2px 12px rgba(236,72,153,0.3)'
+                      background: 'linear-gradient(135deg, #697C70, #4F6056, #2D3536)',
+                      boxShadow: '0 2px 12px rgba(105,124,112,0.32)'
                     } : {}}
                   >
                     {link.icon && <link.icon size={13} />}
@@ -134,6 +135,9 @@ export default function Navbar() {
 
                 {/* Divider */}
                 <div className="w-px h-5 bg-slate-200 dark:bg-white/10 mx-1.5" />
+
+                {/* Notifications */}
+                <NotificationBell />
 
                 {/* Theme Toggle */}
                 <ThemeToggleBtn isDark={isDark} toggleTheme={toggleTheme} />
@@ -148,7 +152,7 @@ export default function Navbar() {
                     aria-expanded={profileOpen}
                   >
                     {/* DiceBear Avatar */}
-                    <div className="w-8 h-8 rounded-full overflow-hidden ring-2 ring-transparent group-hover:ring-pink-500/40 transition-all duration-200 bg-gradient-to-br from-pink-500 to-amber-500">
+                    <div className="w-8 h-8 rounded-full overflow-hidden ring-2 ring-transparent group-hover:ring-primary-500/40 transition-all duration-200 bg-gradient-to-br from-primary-300 to-primary-700">
                       <img
                         src={dicebearUrl(avatarSeed)}
                         alt="Avatar"
@@ -173,13 +177,13 @@ export default function Navbar() {
                         backdropFilter: 'blur(24px)',
                         border: isDark ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(226,232,240,0.8)',
                         boxShadow: isDark
-                          ? '0 20px 60px rgba(0,0,0,0.6), 0 0 0 1px rgba(236,72,153,0.1)'
+                          ? '0 20px 60px rgba(0,0,0,0.6), 0 0 0 1px rgba(108,122,137,0.1)'
                           : '0 20px 60px rgba(0,0,0,0.12)',
                       }}>
                       {/* User Info Header */}
                       <div className="px-4 pt-4 pb-3 border-b border-slate-100 dark:border-white/6">
                         <div className="flex items-center gap-3 mb-2">
-                          <div className="w-10 h-10 rounded-full overflow-hidden bg-gradient-to-br from-pink-500 to-amber-500 flex-shrink-0">
+                          <div className="w-10 h-10 rounded-full overflow-hidden bg-gradient-to-br from-primary-300 to-primary-700 flex-shrink-0">
                             <img
                               src={dicebearUrl(avatarSeed)}
                               alt="Avatar"
@@ -189,16 +193,16 @@ export default function Navbar() {
                           </div>
                           <div className="min-w-0">
                             <p className="text-sm font-bold text-slate-900 dark:text-white">Anonymous User</p>
-                            <p className="text-[10px] text-slate-500 dark:text-slate-400 font-mono truncate">
+                            <p className="text-xs text-slate-500 dark:text-slate-400 font-mono truncate">
                               {user?.anonymous_id || '—'}
                             </p>
                           </div>
                         </div>
                         {user?.role && (
-                          <span className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${
+                          <span className={`inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${
                             user.role === 'faculty' || user.role === 'admin' || user.role === 'super_admin'
-                              ? 'bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/20'
-                              : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                              ? 'bg-mist-500/15 text-mist-700 dark:text-mist-300 border border-mist-500/20'
+                              : 'bg-eucalyptus-500/15 text-eucalyptus-700 dark:text-eucalyptus-300 border border-eucalyptus-500/20'
                           }`}>
                             <span className="w-1.5 h-1.5 rounded-full bg-current" />
                             {user.role}
@@ -235,7 +239,7 @@ export default function Navbar() {
                         <button
                           id="nav-logout"
                           onClick={handleLogout}
-                          className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/8 transition-colors"
+                          className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-soot-600 dark:text-soot-300 hover:bg-soot-500/10 transition-colors"
                         >
                           <LogoutIcon size={15} />
                           Sign Out
@@ -303,18 +307,18 @@ export default function Navbar() {
                 {/* Mobile Profile Header */}
                 <div className="flex items-center gap-3 p-3 mb-3 rounded-2xl"
                   style={{ background: isDark ? 'rgba(17,17,24,0.6)' : 'rgba(248,250,252,1)', border: isDark ? '1px solid rgba(255,255,255,0.06)' : '1px solid rgba(226,232,240,0.8)' }}>
-                  <div className="w-12 h-12 rounded-full overflow-hidden bg-gradient-to-br from-pink-500 to-amber-500 flex-shrink-0">
+                  <div className="w-12 h-12 rounded-full overflow-hidden bg-gradient-to-br from-primary-300 to-primary-700 flex-shrink-0">
                     <img src={dicebearUrl(avatarSeed)} alt="Avatar" className="w-full h-full object-cover"
                       onError={(e) => { e.target.style.display = 'none'; }} />
                   </div>
                   <div className="min-w-0">
                     <p className="text-sm font-bold text-slate-900 dark:text-white">Anonymous User</p>
-                    <p className="text-[10px] text-slate-500 dark:text-slate-400 font-mono truncate">{user?.anonymous_id || '—'}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 font-mono truncate">{user?.anonymous_id || '—'}</p>
                     {user?.role && (
-                      <span className={`inline-flex items-center gap-1 mt-0.5 text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
+                      <span className={`inline-flex items-center gap-1 mt-0.5 text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
                         user.role === 'faculty' || user.role === 'admin'
-                          ? 'bg-purple-500/15 text-purple-500 dark:text-purple-400'
-                          : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                          ? 'bg-mist-500/15 text-mist-600 dark:text-mist-300'
+                          : 'bg-eucalyptus-500/15 text-eucalyptus-600 dark:text-eucalyptus-300'
                       }`}>
                         {user.role}
                       </span>
@@ -330,7 +334,7 @@ export default function Navbar() {
                     className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all ${
                       isActive(link.to) ? 'text-white' : 'text-slate-700 hover:bg-slate-200 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-700/70 dark:hover:text-white'
                     }`}
-                    style={isActive(link.to) ? { background: 'linear-gradient(135deg, #ec4899, #ef4444, #f59e0b)' } : {}}
+                    style={isActive(link.to) ? { background: 'linear-gradient(135deg, #6c7a89, #596674, #414c57)' } : {}}
                   >
                     {link.icon && <link.icon size={16} />}
                     {link.label}
@@ -341,7 +345,7 @@ export default function Navbar() {
                   className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all ${
                     isActive('/profile') ? 'text-white' : 'text-slate-700 hover:bg-slate-200 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-700/70 dark:hover:text-white'
                   }`}
-                  style={isActive('/profile') ? { background: 'linear-gradient(135deg, #ec4899, #ef4444, #f59e0b)' } : {}}>
+                  style={isActive('/profile') ? { background: 'linear-gradient(135deg, #6c7a89, #596674, #414c57)' } : {}}>
                   <UserIcon size={16} />
                   My Profile
                 </Link>
@@ -349,7 +353,7 @@ export default function Navbar() {
                 <div className="pt-2 mt-2 border-t border-slate-200 dark:border-white/8">
                   <button
                     onClick={handleLogout}
-                    className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm font-semibold text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/8 transition-colors"
+                    className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm font-semibold text-soot-600 dark:text-soot-300 hover:bg-soot-500/10 transition-colors"
                   >
                     <LogoutIcon size={16} />
                     Sign Out
@@ -383,7 +387,7 @@ function ThemeToggleBtn({ isDark, toggleTheme }) {
       aria-label="Toggle theme"
     >
       {isDark ? (
-        <svg className="w-4 h-4 text-amber-400 group-hover:rotate-12 transition-transform duration-300" fill="currentColor" viewBox="0 0 20 20">
+        <svg className="w-4 h-4 text-mist-500 group-hover:rotate-12 transition-transform duration-300" fill="currentColor" viewBox="0 0 20 20">
           <path fillRule="evenodd" d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z" clipRule="evenodd" />
         </svg>
       ) : (

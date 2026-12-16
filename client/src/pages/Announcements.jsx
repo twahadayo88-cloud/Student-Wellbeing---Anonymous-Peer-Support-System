@@ -10,7 +10,9 @@ import {
   AlertCircle, 
   CheckCircle2, 
   Bookmark, 
+  Lightbulb,
   ThumbsUp, 
+  ShieldAlert,
   Building2,
   Calendar
 } from 'lucide-react';
@@ -91,7 +93,10 @@ export default function Announcements() {
 
   const react = async (postId, reaction) => {
     try {
-      await api.put(`/notices/${postId}/reaction`, { reaction });
+      const item = announcements.find(announcement => announcement.id === postId);
+      await api.put(`/notices/${postId}/reaction`, {
+        reaction: item?.my_reaction === reaction ? null : reaction,
+      });
       loadData();
     } catch (err) {
       toast.error('Could not save reaction.');
@@ -152,7 +157,7 @@ export default function Announcements() {
         {/* Department Status Banner */}
         <div className="mb-8 p-4 sm:p-5 rounded-2xl glass-card border border-surface-200/80 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-gradient-to-br from-pink-500/20 to-amber-500/20 text-pink-500 border border-pink-500/30">
+            <div className="p-2.5 rounded-xl bg-gradient-to-br from-primary-500/20 to-primary-700/20 text-primary-700 dark:text-primary-300 border border-primary-500/30">
               <Building2 className="w-5 h-5" />
             </div>
             <div>
@@ -164,10 +169,10 @@ export default function Announcements() {
           </div>
 
           {!userDepartment ? (
-            <div className="flex items-center gap-2 text-amber-500 dark:text-amber-400 text-xs font-semibold">
+            <div className="flex items-center gap-2 text-mist-600 dark:text-mist-300 text-xs font-semibold">
               <AlertCircle className="w-4 h-4" />
               <span>Set department in profile to receive and view announcements</span>
-              <Link to="/profile" className="underline ml-1 text-pink-500 hover:text-pink-400">Go to Profile →</Link>
+              <Link to="/profile" className="underline ml-1 text-primary-700 hover:text-primary-600 dark:text-primary-300 dark:hover:text-primary-200">Go to Profile →</Link>
             </div>
           ) : (
             <div className="w-full sm:max-w-sm">
@@ -186,7 +191,7 @@ export default function Announcements() {
                 <source src="/student_DA.mp4" type="video/mp4" />
               </video>
               <p className="mt-3 flex items-start gap-2 text-xs font-medium leading-relaxed text-surface-600 dark:text-surface-300">
-                <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
+                <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-eucalyptus-400" />
                 <span>Announcements are strictly isolated to students &amp; faculty of {userDepartment}</span>
               </p>
             </div>
@@ -226,7 +231,7 @@ export default function Announcements() {
                 <textarea
                   required
                   minLength={10}
-                  maxLength={2500}
+                  maxLength={2000}
                   rows={5}
                   placeholder="Write the full official announcement details here..."
                   value={form.body}
@@ -330,11 +335,11 @@ export default function Announcements() {
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-pink-500/10 text-pink-600 dark:text-pink-400 border border-pink-500/20">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-pink-500/10 text-pink-600 dark:text-pink-400 border border-pink-500/20">
                       <Megaphone className="w-3 h-3" />
                       Official Announcement
                     </span>
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-mono text-surface-600 dark:text-surface-400 bg-surface-100 dark:bg-white/5 border border-surface-200 dark:border-white/10">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-mono text-surface-600 dark:text-surface-400 bg-surface-100 dark:bg-white/5 border border-surface-200 dark:border-white/10">
                       <Building2 className="w-3 h-3 text-pink-500" />
                       {item.department || userDepartment}
                     </span>
@@ -361,33 +366,42 @@ export default function Announcements() {
 
                 <div className="pt-3 border-t border-surface-100 dark:border-white/10 flex items-center justify-between text-xs text-surface-500">
                   <div className="flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    <span className="w-2 h-2 rounded-full bg-eucalyptus-400"></span>
                     <UserCheck className="w-3.5 h-3.5 text-pink-500" />
                     <span className="font-medium text-surface-600 dark:text-surface-300">Verified Faculty Broadcast</span>
                   </div>
 
-                  <div className="flex items-center gap-4">
-                    <button
-                      type="button"
-                      onClick={() => react(item.id, 'like')}
-                      className={`inline-flex items-center gap-1.5 transition-colors ${
-                        item.liked_by_me ? 'text-pink-500 font-semibold' : 'hover:text-pink-500'
-                      }`}
-                    >
-                      <ThumbsUp className="w-3.5 h-3.5" />
-                      <span>{item.reaction_count || 0}</span>
-                    </button>
+                  {user?.role === 'student' && (
+                  <div className="flex flex-wrap items-center gap-3">
+                    {[
+                      { value: 'helpful', label: 'Helpful', icon: ThumbsUp, count: item.helpful_count },
+                      { value: 'interesting', label: 'Interesting', icon: Lightbulb, count: item.interesting_count },
+                      { value: 'important', label: 'Important', icon: ShieldAlert, count: item.important_count },
+                    ].map(({ value, label, icon: Icon, count }) => (
+                      <button
+                        key={value}
+                        type="button"
+                        aria-label={`${label} reaction`}
+                        aria-pressed={item.my_reaction === value}
+                        onClick={() => react(item.id, value)}
+                        className={`inline-flex items-center gap-1.5 transition-colors ${item.my_reaction === value ? 'text-pink-500 font-semibold' : 'hover:text-pink-500'}`}
+                      >
+                        <Icon className="w-3.5 h-3.5" />
+                        <span>{count || 0}</span>
+                      </button>
+                    ))}
                     <button
                       type="button"
                       onClick={() => save(item.id, item.saved_by_me)}
                       className={`inline-flex items-center gap-1.5 transition-colors ${
-                        item.saved_by_me ? 'text-amber-500 font-semibold' : 'hover:text-amber-500'
+                        item.saved_by_me ? 'text-mist-600 font-semibold' : 'hover:text-mist-500'
                       }`}
                     >
                       <Bookmark className="w-3.5 h-3.5" />
                       <span>{item.saved_by_me ? 'Saved' : 'Save'}</span>
                     </button>
                   </div>
+                  )}
                 </div>
               </div>
             ))}

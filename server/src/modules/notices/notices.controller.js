@@ -2,6 +2,18 @@ const asyncHandler = require('../../utils/asyncHandler');
 const AppError = require('../../utils/AppError');
 const noticesService = require('./notices.service');
 
+function parseDateFilter(value, label) {
+  if (value === undefined || value === '') return null;
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    throw AppError.badRequest(`${label} must be a valid YYYY-MM-DD date.`);
+  }
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
+    throw AppError.badRequest(`${label} must be a valid YYYY-MM-DD date.`);
+  }
+  return value;
+}
+
 function postId(value) {
   const id = Number(value);
   if (!Number.isSafeInteger(id) || id < 1) throw AppError.badRequest('Invalid post ID.');
@@ -43,7 +55,12 @@ const listPosts = asyncHandler(async (req, res) => {
     latitude: req.query.latitude === undefined ? null : Number(req.query.latitude),
     longitude: req.query.longitude === undefined ? null : Number(req.query.longitude),
     radiusKm: req.query.radius_km === undefined ? 10 : Number(req.query.radius_km),
+    dateFrom: parseDateFilter(req.query.date_from, 'Start date'),
+    dateTo: parseDateFilter(req.query.date_to, 'End date'),
   };
+  if (filters.dateFrom && filters.dateTo && filters.dateFrom > filters.dateTo) {
+    throw AppError.badRequest('Start date must be on or before end date.');
+  }
   if ((filters.latitude !== null || filters.longitude !== null) &&
       (!Number.isFinite(filters.latitude) || !Number.isFinite(filters.longitude) ||
        filters.latitude < -90 || filters.latitude > 90 || filters.longitude < -180 || filters.longitude > 180 ||
@@ -67,7 +84,8 @@ const reportPost = asyncHandler(async (req, res) => {
 });
 
 const setReaction = asyncHandler(async (req, res) => {
-  await noticesService.setReaction(postId(req.params.id), req.user.user_id, req.body.reaction);
+  const reaction = req.body.reaction === null ? null : req.body.reaction;
+  await noticesService.setReaction(postId(req.params.id), req.user.user_id, reaction);
   return res.status(200).json({ success: true });
 });
 

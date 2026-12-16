@@ -31,6 +31,7 @@ const { validateProfileUpdate, validateConsentUpdate } = require('./profile.vali
  */
 function sanitizeProfile(profile) {
   const isFacultyOrAdmin = ['faculty', 'admin', 'super_admin'].includes(profile.role);
+  const onboardingRequired = Boolean(profile.is_first_login) || !Boolean(profile.onboarding_complete);
 
   if (isFacultyOrAdmin) {
     // FACULTY / ADMIN RESPONSE CONTRACT
@@ -49,7 +50,8 @@ function sanitizeProfile(profile) {
       consent_mood_tracking: profile.consent_mood_tracking,
       consent_data_collection: profile.consent_data_collection,
       consent_ai_analysis: profile.consent_ai_analysis,
-      onboarding_required: profile.is_first_login === true || profile.onboarding_complete !== true
+      deletion_scheduled_at: profile.deletion_scheduled_at || null,
+      onboarding_required: onboardingRequired
     };
   }
 
@@ -67,7 +69,8 @@ function sanitizeProfile(profile) {
     consent_mood_tracking: profile.consent_mood_tracking,
     consent_data_collection: profile.consent_data_collection,
     consent_ai_analysis: profile.consent_ai_analysis,
-    onboarding_required: profile.is_first_login === true || profile.onboarding_complete !== true
+    deletion_scheduled_at: profile.deletion_scheduled_at || null,
+    onboarding_required: onboardingRequired
   };
 }
 
@@ -88,9 +91,16 @@ const getProfile = asyncHandler(async (req, res) => {
     ip: req.ip,
   });
 
+  const publicData = sanitizeProfile(profile);
+  delete publicData.consent_mood_tracking;
+  delete publicData.consent_data_collection;
+  delete publicData.consent_ai_analysis;
+  delete publicData.deletion_scheduled_at;
+  delete publicData.onboarding_required;
+
   res.status(HTTP_STATUS.OK).json({
     success: true,
-    data: sanitizeProfile(profile),
+    data: publicData,
   });
 });
 
@@ -111,9 +121,16 @@ const getPublicProfile = asyncHandler(async (req, res) => {
     ip: req.ip,
   });
 
+  const publicData = sanitizeProfile(profile);
+  delete publicData.consent_mood_tracking;
+  delete publicData.consent_data_collection;
+  delete publicData.consent_ai_analysis;
+  delete publicData.deletion_scheduled_at;
+  delete publicData.onboarding_required;
+
   res.status(HTTP_STATUS.OK).json({
     success: true,
-    data: sanitizeProfile(profile),
+    data: publicData,
   });
 });
 
@@ -186,7 +203,17 @@ const updateConsent = asyncHandler(async (req, res) => {
 
 const completeOnboarding = asyncHandler(async (req, res) => {
   const userId = req.user.user_id;
-  
+  const { department, semester, subjects } = req.body;
+  if (!department || typeof department !== 'string' || !department.trim()) {
+    throw AppError.badRequest('Department is required to complete onboarding');
+  }
+  if (semester !== undefined && semester !== null && (!Number.isInteger(Number(semester)) || Number(semester) < 1 || Number(semester) > 12)) {
+    throw AppError.badRequest('Semester must be an integer between 1 and 12');
+  }
+  if (subjects !== undefined && (!Array.isArray(subjects) || subjects.length > 10)) {
+    throw AppError.badRequest('Subjects must be an array of at most 10 items');
+  }
+
   await profileService.completeOnboarding(userId, req.body);
 
   logger.audit(AUDIT_ACTIONS.PROFILE_UPDATE, {

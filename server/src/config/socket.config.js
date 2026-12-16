@@ -30,16 +30,42 @@ function initSocket(httpServer) {
     try {
       const token = socket.handshake.auth.token || socket.handshake.headers.authorization?.split(' ')[1];
       if (!token) {
-        return next(new Error('Authentication error: Token missing'));
+        next(new Error('Authentication error: Token missing'));
+        return;
+      }
+
+      const authService = require('../modules/auth/auth.service');
+      if (await authService.isTokenBlacklisted(token)) {
+        next(new Error('Authentication error: Token is no longer valid'));
+        return;
       }
 
       const decoded = jwt.verify(token, env.jwt.secret);
+      if (await authService.isUserBlacklisted(decoded.user_id)) {
+        next(new Error('Authentication error: Account suspended'));
+        return;
+      }
+
+      const [[account]] = await query(
+        'SELECT is_locked, lock_until, is_deleted FROM users WHERE id = ?',
+        [decoded.user_id]
+      );
+      if (!account || account.is_deleted) {
+        next(new Error('Authentication error: Account inactive'));
+        return;
+      }
+      if (account.is_locked && (!account.lock_until || new Date(account.lock_until) > new Date())) {
+        next(new Error('Authentication error: Account locked'));
+        return;
+      }
+
       socket.userId = decoded.user_id;
       socket.role = decoded.role; // Track Role
 
       const anonymousId = await communicationService.getAnonymousIdByUserId(decoded.user_id);
       if (!anonymousId) {
-        return next(new Error('Authentication error: Profile not found'));
+        next(new Error('Authentication error: Profile not found'));
+        return;
       }
 
       socket.anonymousId = anonymousId;
@@ -117,7 +143,10 @@ function initSocket(httpServer) {
     socket.on('profile:get', async () => {
       try {
         const profile = await profileService.getProfileByUserId(socket.userId);
-        if (!profile) return socket.emit('profile:error', { message: 'Profile not found' });
+        if (!profile) {
+          socket.emit('profile:error', { message: 'Profile not found' });
+          return;
+        }
         const publicProfile = { ...profile };
         delete publicProfile.trust_score;
         socket.emit('profile:data', publicProfile);
@@ -130,11 +159,19 @@ function initSocket(httpServer) {
     // profile:update — save profile changes via socket and broadcast back
     socket.on('profile:update', async (updates) => {
       try {
+        const { validateProfileUpdate } = require('../modules/profile/profile.validation');
+        validateProfileUpdate(updates || {}, socket.role);
+
         await profileService.updateProfile(socket.userId, updates, socket.role);
 
-        // Mark first login complete
-        if (updates.is_first_login === false) {
-          await profileService.updateProfile(socket.userId, { is_first_login: false }, socket.role);
+        if (updates?.department && typeof updates.department === 'string') {
+          if (socket.department) {
+            socket.leave(`dept_${socket.department.toLowerCase()}`);
+          }
+          socket.department = updates.department.trim();
+          if (socket.department) {
+            socket.join(`dept_${socket.department.toLowerCase()}`);
+          }
         }
 
         const updatedProfile = await profileService.getProfileByUserId(socket.userId);
@@ -143,7 +180,7 @@ function initSocket(httpServer) {
         socket.emit('profile:data', publicProfile);
       } catch (err) {
         logger.error('profile:update error', { error: err.message });
-        socket.emit('profile:error', { message: 'Failed to update profile' });
+        socket.emit('profile:error', { message: err.message || 'Failed to update profile' });
       }
     });
 
@@ -165,18 +202,20 @@ function initSocket(httpServer) {
 
     // 1. Typing Indicator
     socket.on('typing_start', async (data) => {
-      const { receiver_anonymous_id } = data;
+      const { receiver_anonymous_id } = data || {};
       const receiverId = await communicationService.getUserIdByAnonymousId(receiver_anonymous_id);
       const chatService = require('../modules/chat/chat.service');
       if (!receiverId || !await chatService.isAcceptedStudentConversation(socket.userId, receiverId)) return;
+      if (await communicationService.checkIfBlocked(socket.userId, receiverId)) return;
       io.to(receiver_anonymous_id).emit('peer_typing_start', { sender_anonymous_id: socket.anonymousId });
     });
 
     socket.on('typing_stop', async (data) => {
-      const { receiver_anonymous_id } = data;
+      const { receiver_anonymous_id } = data || {};
       const receiverId = await communicationService.getUserIdByAnonymousId(receiver_anonymous_id);
       const chatService = require('../modules/chat/chat.service');
       if (!receiverId || !await chatService.isAcceptedStudentConversation(socket.userId, receiverId)) return;
+      if (await communicationService.checkIfBlocked(socket.userId, receiverId)) return;
       io.to(receiver_anonymous_id).emit('peer_typing_stop', { sender_anonymous_id: socket.anonymousId });
     });
 
@@ -197,28 +236,33 @@ function initSocket(httpServer) {
         const { receiver_anonymous_id, message, chat_mode = 'chat_only' } = data;
 
         if (!message || message.trim() === '') {
-          return socket.emit('message_error', { error: 'Message cannot be empty' });
+          socket.emit('message_error', { error: 'Message cannot be empty' });
+          return;
         }
 
         const receiverId = await communicationService.getUserIdByAnonymousId(receiver_anonymous_id);
         if (!receiverId) {
-          return socket.emit('message_error', { error: 'Receiver not found' });
+          socket.emit('message_error', { error: 'Receiver not found' });
+          return;
         }
 
         const receiverRole = await communicationService.getUserRoleById(receiverId);
         if (socket.role !== ROLES.STUDENT || receiverRole !== ROLES.STUDENT) {
-          return socket.emit('message_error', { error: 'Direct chat is available only between students.' });
+          socket.emit('message_error', { error: 'Direct chat is available only between students.' });
+          return;
         }
 
         const chatService = require('../modules/chat/chat.service');
         if (!await chatService.isAcceptedStudentConversation(socket.userId, receiverId)) {
-          return socket.emit('message_error', { error: 'An accepted student chat request is required.' });
+          socket.emit('message_error', { error: 'An accepted student chat request is required.' });
+          return;
         }
 
         // Block & Report System enforcement
         const isBlocked = await communicationService.checkIfBlocked(socket.userId, receiverId);
         if (isBlocked) {
-          return socket.emit('message_error', { error: 'Message blocked by recipient.' });
+          socket.emit('message_error', { error: 'Message blocked by recipient.' });
+          return;
         }
 
         // AI Moderation & Pipeline Monitoring (Touchpoint 2: Student Chat Messages)
@@ -238,7 +282,8 @@ function initSocket(httpServer) {
             message: '[ENCRYPTED_PAYLOAD_MASKED]',
             severity: 'HIGH'
           });
-          return socket.emit('message_error', { error: 'Message held for moderation.' });
+          socket.emit('message_error', { error: 'Message held for moderation.' });
+          return;
         }
 
         if (moderationResult.severity === 'MEDIUM') {
@@ -295,62 +340,64 @@ function initSocket(httpServer) {
 
     // 5. Faculty Broadcast Messaging (Department Restricted)
     socket.on('broadcast_message', async (data) => {
-      const { message, department } = data;
-      const targetDept = department || socket.department;
-
-      if (!message || !message.trim()) {
-        return socket.emit('message_error', { error: 'Announcement cannot be empty.' });
-      }
-
-      if (!targetDept) {
-        return socket.emit('message_error', { error: 'Department target missing for broadcast.' });
-      }
-
-      // BUG-019 FIX: faculty, admin, super_admin match actual DB ENUM values
-      const canBroadcast = socket.role === ROLES.FACULTY ||
-        socket.role === ROLES.ADMIN ||
-        socket.role === ROLES.SUPER_ADMIN;
-
-      if (!canBroadcast) {
-        return socket.emit('message_error', { error: 'Unauthorized to broadcast messages.' });
-      }
-
-      const safetyService = require('../modules/safety/safety.service');
-      const moderationResult = await safetyService.monitorContent(message, 'broadcast', socket.userId);
-      if (moderationResult.severity === 'HIGH') {
-        logger.audit(AUDIT_ACTIONS.MESSAGE_FLAGGED, {
-          action: 'BROADCAST_HELD_FOR_REVIEW',
-          sender: socket.anonymousId,
-          severity: 'HIGH',
-        });
-        return socket.emit('message_error', { error: 'Announcement held for moderation.' });
-      }
-      if (moderationResult.severity === 'MEDIUM') {
-        return socket.emit('message_error', { error: 'Announcement held for review.' });
-      }
-
-      logger.audit(AUDIT_ACTIONS.MESSAGE_SENT, {
-        sender: socket.anonymousId,
-        action: 'FACULTY_BROADCAST',
-        department: targetDept
-      });
-
-      // 1. Store in DB for persistence (Refresh fix)
       try {
+        const { message, department } = data || {};
+        const targetDept = department || socket.department;
+
+        if (!message || !message.trim()) {
+          socket.emit('message_error', { error: 'Announcement cannot be empty.' });
+          return;
+        }
+
+        if (!targetDept) {
+          socket.emit('message_error', { error: 'Department target missing for broadcast.' });
+          return;
+        }
+
+        // BUG-019 FIX: faculty, admin, super_admin match actual DB ENUM values
+        const canBroadcast = socket.role === ROLES.FACULTY ||
+          socket.role === ROLES.ADMIN ||
+          socket.role === ROLES.SUPER_ADMIN;
+
+        if (!canBroadcast) {
+          socket.emit('message_error', { error: 'Unauthorized to broadcast messages.' });
+          return;
+        }
+
+        const safetyService = require('../modules/safety/safety.service');
+        const moderationResult = await safetyService.monitorContent(message, 'broadcast', socket.userId);
+        if (moderationResult.severity === 'HIGH') {
+          logger.audit(AUDIT_ACTIONS.MESSAGE_FLAGGED, {
+            action: 'BROADCAST_HELD_FOR_REVIEW',
+            sender: socket.anonymousId,
+            severity: 'HIGH',
+          });
+          socket.emit('message_error', { error: 'Announcement held for moderation.' });
+          return;
+        }
+        if (moderationResult.severity === 'MEDIUM') {
+          socket.emit('message_error', { error: 'Announcement held for review.' });
+          return;
+        }
+
+        logger.audit(AUDIT_ACTIONS.MESSAGE_SENT, {
+          sender: socket.anonymousId,
+          action: 'FACULTY_BROADCAST',
+          department: targetDept
+        });
+
         await communicationService.storeBroadcast(socket.userId, targetDept, message, socket.role);
+
+        io.to(`dept_${targetDept.toLowerCase()}`).emit('system_broadcast', {
+          sender_anonymous_id: socket.anonymousId,
+          sender_role: socket.role,
+          message,
+          timestamp: new Date()
+        });
       } catch (err) {
-        logger.error('Failed to persist broadcast', { error: err.message });
+        logger.error('Socket broadcast_message error', { error: err.message });
+        socket.emit('message_error', { error: 'Broadcast could not be sent.' });
       }
-
-      // 2. Emit to department room (normalized to lowercase)
-      io.to(`dept_${targetDept.toLowerCase()}`).emit('system_broadcast', {
-        sender_anonymous_id: socket.anonymousId,
-        sender_role: socket.role,
-        message,
-        timestamp: new Date()
-      });
-
-      // Optional: Store in DB with is_broadcast = TRUE if needed for history
     });
 
     // 8. Academic Board Events

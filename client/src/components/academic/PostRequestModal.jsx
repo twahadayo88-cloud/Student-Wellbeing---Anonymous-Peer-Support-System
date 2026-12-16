@@ -38,11 +38,11 @@ const PostRequestModal = ({ isOpen, onClose, onSubmit }) => {
         initial={{ opacity: 0, scale: 0.95, y: 10 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95 }}
-        className="glass-card-brand rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border border-white/10"
+        className="bg-[var(--canvas-card)] rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border border-[var(--border-subtle)]"
       >
         <div
           className="p-5 flex justify-between items-center text-white"
-          style={{ background: 'linear-gradient(135deg, #ec4899, #ef4444, #f59e0b)' }}
+          style={{ background: 'linear-gradient(135deg, var(--brand-from), var(--brand-via), var(--brand-to))' }}
         >
           <div>
             <h2 className="text-lg font-extrabold tracking-tight">Post Academic Request</h2>
@@ -55,7 +55,7 @@ const PostRequestModal = ({ isOpen, onClose, onSubmit }) => {
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+            <label className="block text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-1.5">
               Request Title
             </label>
             <input
@@ -70,7 +70,7 @@ const PostRequestModal = ({ isOpen, onClose, onSubmit }) => {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+              <label className="block text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-1.5">
                 Subject
               </label>
               <select
@@ -84,7 +84,7 @@ const PostRequestModal = ({ isOpen, onClose, onSubmit }) => {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+              <label className="block text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-1.5">
                 Urgency
               </label>
               <select
@@ -101,7 +101,7 @@ const PostRequestModal = ({ isOpen, onClose, onSubmit }) => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+            <label className="block text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider mb-1.5">
               Description & Details
             </label>
             <textarea
@@ -114,10 +114,10 @@ const PostRequestModal = ({ isOpen, onClose, onSubmit }) => {
             />
           </div>
 
-          <div className="bg-pink-500/10 dark:bg-pink-500/15 border border-pink-500/20 p-3.5 rounded-xl flex items-start space-x-3">
-            <ShieldCheck className="w-5 h-5 text-pink-500 shrink-0 mt-0.5" />
-            <div className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-              <span className="font-bold text-pink-600 dark:text-pink-400">AI Safety Check:</span> All posts are scanned for safety. Academic integrity is strictly upheld.
+          <div className="bg-eucalyptus-500/10 dark:bg-eucalyptus-500/15 border border-eucalyptus-500/25 p-3.5 rounded-xl flex items-start space-x-3">
+            <ShieldCheck className="w-5 h-5 text-moss-600 dark:text-eucalyptus-400 shrink-0 mt-0.5" />
+            <div className="text-xs text-[var(--text-primary)] leading-relaxed">
+              <span className="font-bold text-moss-700 dark:text-eucalyptus-300">AI Safety Check:</span> All posts are scanned for safety. Academic integrity is strictly upheld.
             </div>
           </div>
 

@@ -156,11 +156,9 @@ async function updateProfile(userId, updates, role) {
 
   if (bio !== undefined) {
     if (bio.trim().length > 0) {
-      const result = await safetyService.monitorContent(bio, 'profile', userId);
+      const result = await safetyService.monitorContent(bio, 'profile', userId, null, { useAi: true });
       if (result.severity === 'HIGH') {
         throw new AppError('Profile update blocked: harmful language detected', 400);
-      } else if (result.severity === 'MEDIUM') {
-        await safetyService.addToModerationQueue('profile', userId, bio, userId, 'MEDIUM', result.reason);
       }
     }
     setClauses.push('bio = ?');
@@ -228,7 +226,7 @@ async function updateConsent(userId, updates) {
   const fields = Object.keys(updates).filter(k => allowed.includes(k));
 
   if (fields.length === 0) {
-    throw new Error('No valid consent fields provided');
+    throw AppError.badRequest('No valid consent fields provided');
   }
 
   const setClauses = fields.map(f => `${f} = ?`).join(', ');

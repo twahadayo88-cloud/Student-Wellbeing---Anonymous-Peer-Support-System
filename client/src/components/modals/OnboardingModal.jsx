@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { X } from 'lucide-react';
+import { X, ShieldCheck, AlertTriangle, HeartHandshake, GraduationCap, Lock, Check, ArrowRight, ArrowLeft, Sparkles } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '../../services/api';
 
@@ -92,55 +92,90 @@ export default function OnboardingModal({ isOpen, onClose, anonymousId }) {
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -20 }}
+            transition={{ duration: 0.2 }}
             className="flex flex-col items-center text-center space-y-4"
           >
-            <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-pink-500/20 via-red-500/15 to-amber-500/20 border border-pink-500/30 flex items-center justify-center p-2 mb-1 shadow-lg shadow-pink-500/20">
-              {dicebearUrl ? (
-                <img src={dicebearUrl} alt={anonymousId} className="w-full h-full object-cover" />
-              ) : (
-                <span className="font-mono text-pink-500 font-bold">PB</span>
-              )}
-            </div>
-            <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-              Anonymity & Safety
-            </h2>
-            <p className="text-slate-600 dark:text-slate-400 text-xs sm:text-sm leading-relaxed">
-              PeerBridge uses strict identity decoupling. Other peers will ONLY see your handle:{' '}
-              <span className="font-mono font-bold text-pink-500 bg-pink-500/10 px-2 py-0.5 rounded-md border border-pink-500/20">
-                {anonymousId}
+            <div className="relative">
+              <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-eucalyptus-500/20 via-mist-500/15 to-moss-500/20 border border-eucalyptus-500/35 flex items-center justify-center p-2 shadow-lg shadow-eucalyptus-500/15">
+                {dicebearUrl ? (
+                  <img src={dicebearUrl} alt={anonymousId} className="w-full h-full object-cover rounded-xl" />
+                ) : (
+                  <span className="font-mono text-moss-600 dark:text-eucalyptus-400 font-bold text-lg">PB</span>
+                )}
+              </div>
+              <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-moss-600 dark:bg-eucalyptus-600 text-white shadow-sm whitespace-nowrap">
+                <Sparkles className="w-2.5 h-2.5" />
+                Anonymous ID
               </span>
-            </p>
-            <ul className="text-left text-xs text-slate-600 dark:text-slate-400 space-y-2.5 bg-slate-100/60 dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/5 p-4 rounded-xl w-full">
-              <li className="flex items-start gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-pink-500 mt-1 shrink-0" />
-                <span>No real names, emails, or personal identifiers in chats.</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-red-500 mt-1 shrink-0" />
-                <span>Report harmful content immediately through the platform review flow.</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 mt-1 shrink-0" />
-                <span>Be supportive, constructive, and empathetic to fellow students.</span>
-              </li>
-            </ul>
-            <label className="flex items-center gap-2.5 cursor-pointer pt-1">
+            </div>
+
+            <div className="pt-1">
+              <h2 className="text-xl sm:text-2xl font-extrabold text-[var(--text-primary)] tracking-tight">
+                Anonymity & Safety
+              </h2>
+              <p className="text-[var(--text-secondary)] text-xs sm:text-sm leading-relaxed mt-1.5 max-w-sm">
+                PeerBridge uses strict identity decoupling. Other peers will only see your handle:{' '}
+                <span className="inline-block font-mono font-bold text-moss-700 dark:text-eucalyptus-300 bg-eucalyptus-500/15 dark:bg-eucalyptus-500/20 px-2 py-0.5 rounded-md border border-eucalyptus-500/30 mt-1 sm:mt-0">
+                  {anonymousId}
+                </span>
+              </p>
+            </div>
+
+            <div className="text-left text-xs text-[var(--text-primary)] space-y-2.5 bg-[var(--canvas-card-2)]/70 dark:bg-white/[0.04] border border-[var(--border-subtle)] p-4 rounded-xl w-full">
+              <div className="flex items-start gap-3">
+                <div className="w-6 h-6 rounded-lg bg-eucalyptus-500/20 text-moss-700 dark:text-eucalyptus-300 flex items-center justify-center shrink-0 mt-0.5">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                </div>
+                <span className="leading-relaxed">No real names, emails, or personal identifiers in chats.</span>
+              </div>
+              <div className="flex items-start gap-3">
+                <div className="w-6 h-6 rounded-lg bg-soot-500/15 text-soot-600 dark:text-mist-300 flex items-center justify-center shrink-0 mt-0.5">
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                </div>
+                <span className="leading-relaxed">Report harmful content immediately through the platform review flow.</span>
+              </div>
+              <div className="flex items-start gap-3">
+                <div className="w-6 h-6 rounded-lg bg-mist-500/20 text-moss-700 dark:text-mist-300 flex items-center justify-center shrink-0 mt-0.5">
+                  <HeartHandshake className="w-3.5 h-3.5" />
+                </div>
+                <span className="leading-relaxed">Be supportive, constructive, and empathetic to fellow students.</span>
+              </div>
+            </div>
+
+            <label
+              className={`w-full flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-all ${
+                agreed
+                  ? 'bg-eucalyptus-500/15 border-eucalyptus-500/45 dark:bg-eucalyptus-500/15 dark:border-eucalyptus-500/40'
+                  : 'bg-[var(--canvas-card-2)]/50 dark:bg-white/[0.02] border-[var(--border-subtle)] hover:border-moss-500/40'
+              }`}
+            >
               <input
                 type="checkbox"
                 checked={agreed}
                 onChange={e => setAgreed(e.target.checked)}
-                className="w-4 h-4 rounded text-pink-500 focus:ring-pink-500/30 accent-pink-500"
+                className="sr-only"
               />
-              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+              <div
+                className={`w-5 h-5 rounded-md flex items-center justify-center border transition-colors shrink-0 ${
+                  agreed
+                    ? 'bg-moss-600 dark:bg-eucalyptus-600 border-moss-600 dark:border-eucalyptus-600 text-white'
+                    : 'bg-white dark:bg-soot-800 border-moss-500/40 dark:border-white/20'
+                }`}
+              >
+                {agreed && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+              </div>
+              <span className="text-xs font-semibold text-[var(--text-primary)] text-left">
                 I agree to the anonymity and safety charter.
               </span>
             </label>
+
             <button
               disabled={!agreed}
               onClick={() => { setError(''); setStep(2); }}
-              className="btn-primary w-full py-2.5 text-xs font-bold disabled:opacity-50"
+              className="btn-primary w-full py-3 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-45 disabled:cursor-not-allowed shadow-md shadow-moss-900/10"
             >
-              Next: Academic Setup
+              <span>Next: Academic Setup</span>
+              <ArrowRight className="w-4 h-4" />
             </button>
           </motion.div>
         );
@@ -161,7 +196,7 @@ export default function OnboardingModal({ isOpen, onClose, anonymousId }) {
                 Used strictly to match relevant study peers
               </p>
             </div>
-            {error && <p role="alert" className="rounded-lg border-red-500/20 bg-red-500/10 p-2.5 text-xs font-medium text-red-500">{error}</p>}
+            {error && <p role="alert" className="rounded-lg border-soot-500/20 bg-soot-500/10 p-2.5 text-xs font-medium text-soot-600">{error}</p>}
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
                 Department
@@ -208,7 +243,7 @@ export default function OnboardingModal({ isOpen, onClose, anonymousId }) {
                   >
                     {s}
                     <button type="button" onClick={() => setSubjects(subjects.filter(x => x !== s))}
-                             className="text-pink-500 hover:text-red-500 transition-colors"
+                             className="text-pink-500 hover:text-soot-600 transition-colors"
                            >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -216,7 +251,7 @@ export default function OnboardingModal({ isOpen, onClose, anonymousId }) {
                 ))}
               </div>
             </div>
-            {error && <p role="alert" className="rounded-lg border-red-500/20 bg-red-500/10 p-2.5 text-xs font-medium text-red-500">{error}</p>}
+            {error && <p role="alert" className="rounded-lg border-soot-500/20 bg-soot-500/10 p-2.5 text-xs font-medium text-soot-600">{error}</p>}
             <div className="flex gap-3 pt-3">
               <button onClick={() => { setError(''); setStep(1); }} className="btn-secondary flex-1 py-2.5 text-xs font-bold">
                 Back
@@ -258,7 +293,7 @@ export default function OnboardingModal({ isOpen, onClose, anonymousId }) {
                 />
                 <div>
                   <h4 className="text-xs font-bold text-slate-900 dark:text-white">Mood Data Contribution</h4>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
                     Allow aggregated mood scores to be used for campus-wide wellbeing trends.
                   </p>
                 </div>
@@ -272,16 +307,16 @@ export default function OnboardingModal({ isOpen, onClose, anonymousId }) {
                 />
                 <div>
                   <h4 className="text-xs font-bold text-slate-900 dark:text-white">System Analytics</h4>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
                     Allow anonymous system usage telemetry for platform optimization.
                   </p>
                 </div>
               </label>
             </div>
-            <p className="text-[11px] text-slate-400 dark:text-slate-500 text-center italic">
+            <p className="text-xs text-slate-400 dark:text-slate-500 text-center italic">
               You can modify these preferences anytime from your profile.
             </p>
-            {error && <p role="alert" className="rounded-lg border-red-500/20 bg-red-500/10 p-2.5 text-xs font-medium text-red-500">{error}</p>}
+            {error && <p role="alert" className="rounded-lg border-soot-500/20 bg-soot-500/10 p-2.5 text-xs font-medium text-soot-600">{error}</p>}
             <div className="flex gap-3 pt-2">
               <button onClick={() => { setError(''); setStep(2); }} className="btn-secondary flex-1 py-2.5 text-xs font-bold" disabled={isSubmitting}>
                 Back
@@ -306,20 +341,31 @@ export default function OnboardingModal({ isOpen, onClose, anonymousId }) {
       <motion.div
         initial={{ scale: 0.95, opacity: 0, y: 10 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
-        className="w-full max-w-md glass-card-brand rounded-2xl shadow-2xl overflow-hidden p-6 sm:p-8 relative border border-white/10"
+        className="w-full max-w-md bg-[var(--canvas-card)] rounded-2xl shadow-2xl overflow-hidden p-6 sm:p-8 relative border border-[var(--border-subtle)]"
       >
-        {/* Progress Bar */}
-        <div className="flex gap-2 mb-6">
-          {[1, 2, 3].map(i => (
-            <div
-              key={i}
-              className={`h-1.5 flex-1 rounded-full transition-all duration-300 ${
-                i <= step
-                  ? 'bg-gradient-to-r from-pink-500 to-amber-500 shadow-sm shadow-pink-500/20'
-                  : 'bg-slate-200 dark:bg-white/10'
-              }`}
-            />
-          ))}
+        {/* Top Accent Strip */}
+        <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-moss-500 via-eucalyptus-500 to-mist-500" />
+
+        {/* Progress Header */}
+        <div className="mb-6">
+          <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--text-muted)] mb-2">
+            <span>Step {step} of 3</span>
+            <span className="text-moss-600 dark:text-eucalyptus-400">
+              {step === 1 ? 'Anonymity & Safety' : step === 2 ? 'Academic Profile' : 'Privacy Consent'}
+            </span>
+          </div>
+          <div className="flex gap-2">
+            {[1, 2, 3].map(i => (
+              <div
+                key={i}
+                className={`h-1.5 flex-1 rounded-full transition-all duration-300 ${
+                  i <= step
+                    ? 'bg-gradient-to-r from-moss-500 to-eucalyptus-500 shadow-sm shadow-eucalyptus-500/20'
+                    : 'bg-[var(--canvas-card-2)] dark:bg-white/10'
+                }`}
+              />
+            ))}
+          </div>
         </div>
 
         <AnimatePresence mode="wait">

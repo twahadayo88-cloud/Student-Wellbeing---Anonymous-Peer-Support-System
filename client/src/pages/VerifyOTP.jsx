@@ -74,7 +74,7 @@ export default function VerifyOTP() {
             <div className="text-center mb-8">
               <div
                 className="w-14 h-14 rounded-2xl flex items-center justify-center text-white font-extrabold text-xl mx-auto mb-4 shadow-lg shadow-pink-500/30"
-                style={{ background: 'linear-gradient(135deg, #ec4899, #ef4444, #f59e0b)' }}
+                style={{ background: 'linear-gradient(135deg, #6c7a89, #596674, #414c57)' }}
               >
                 PB
               </div>
@@ -91,7 +91,7 @@ export default function VerifyOTP() {
               <motion.div
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className="mb-6 p-3.5 bg-red-500/10 dark:bg-red-500/15 text-red-600 dark:text-red-400 rounded-xl text-xs border border-red-500/30 font-medium flex items-start gap-2"
+                className="mb-6 p-3.5 bg-soot-500/10 dark:bg-soot-500/15 text-soot-600 dark:text-soot-400 rounded-xl text-xs border border-soot-500/30 font-medium flex items-start gap-2"
               >
                 <ShieldAlert className="w-4 h-4 mt-0.5 shrink-0" />
                 <span>{error}</span>
@@ -120,7 +120,7 @@ export default function VerifyOTP() {
                 <Clock className="w-4 h-4 text-pink-500" />
                 <span>
                   Code expires in:{' '}
-                  <span className={`font-mono font-bold ${timeLeft < 60 ? 'text-red-500' : 'text-pink-500'}`}>
+                  <span className={`font-mono font-bold ${timeLeft < 60 ? 'text-soot-600' : 'text-pink-500'}`}>
                     {formatTime(timeLeft)}
                   </span>
                 </span>

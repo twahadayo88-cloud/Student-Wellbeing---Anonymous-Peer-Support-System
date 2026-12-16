@@ -177,15 +177,20 @@ const logout = asyncHandler(async (req, res) => {
 });
 
 const forgotPassword = asyncHandler(async (req, res) => {
-  const { email } = req.body;
+  const { isValid, errors } = authValidation.validateForgotPassword(req.body);
+  if (!isValid) {
+    throw AppError.badRequest(errors[0]);
+  }
+  const email = req.body.email.trim().toLowerCase();
   const user = await authService.findUserByEmail(email);
   
   if (!user) {
     // Return success even if email not found to prevent user enumeration
-    return res.status(HTTP_STATUS.OK).json({
+    res.status(HTTP_STATUS.OK).json({
       success: true,
       message: 'If an account exists, a reset code has been sent.',
     });
+    return;
   }
 
   const otp = crypto.randomInt(100000, 999999).toString();
@@ -202,7 +207,12 @@ const forgotPassword = asyncHandler(async (req, res) => {
 });
 
 const verifyOTP = asyncHandler(async (req, res) => {
-  const { email, otp } = req.body;
+  const { isValid, errors } = authValidation.validateVerifyOTP(req.body);
+  if (!isValid) {
+    throw AppError.badRequest(errors[0]);
+  }
+  const email = req.body.email.trim().toLowerCase();
+  const otp = req.body.otp.trim();
   const user = await authService.findUserByEmail(email);
 
   if (!user) {
@@ -226,15 +236,20 @@ const verifyOTP = asyncHandler(async (req, res) => {
 });
 
 const resetPassword = asyncHandler(async (req, res) => {
-  const { email, newPassword } = req.body;
+  const { isValid, errors } = authValidation.validateResetPassword(req.body);
+  if (!isValid) {
+    throw AppError.badRequest(errors[0]);
+  }
+  const email = req.body.email.trim().toLowerCase();
+  const { newPassword } = req.body;
   const user = await authService.findUserByEmail(email);
 
   if (!user) {
     throw AppError.unauthorized('Invalid attempt');
   }
 
-  // Final check: OTP columns must be NULL which means verifyOTP was successful
-  if (user.otp_code !== null) {
+  // Must have a verified OTP state that has not expired
+  if (user.otp_code !== 'VERIFIED' || !user.otp_expires_at || new Date(user.otp_expires_at) < new Date()) {
     throw AppError.badRequest('Must verify code before resetting password');
   }
 

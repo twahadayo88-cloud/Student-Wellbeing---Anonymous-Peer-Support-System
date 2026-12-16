@@ -101,17 +101,17 @@ function ResourceCard({ resource, facultyMode, onRefresh }) {
           {resource.status && (
             <span className={`rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wider ${
               resource.status === 'approved'
-                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
+                ? 'bg-eucalyptus-500/10 text-eucalyptus-600 dark:text-eucalyptus-400 border border-eucalyptus-500/20'
+                : 'bg-mist-500/10 text-mist-700 dark:text-mist-300 border border-mist-500/20'
             }`}>
               {resource.status}
             </span>
           )}
           {resource.average_rating !== undefined && (
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-500" title={`${Number(resource.average_rating || 0).toFixed(1)} average rating`}>
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-mist-500/10 border border-mist-500/20 text-mist-700 dark:text-mist-300" title={`${Number(resource.average_rating || 0).toFixed(1)} average rating`}>
               <Star className="h-3.5 w-3.5 fill-current" />
               <span className="text-xs font-bold font-mono">{Number(resource.average_rating || 0).toFixed(1)}</span>
-              <span className="text-[10px] text-amber-400/80">({resource.review_count || 0})</span>
+              <span className="text-xs text-mist-500/80">({resource.review_count || 0})</span>
             </div>
           )}
         </div>
@@ -123,7 +123,7 @@ function ResourceCard({ resource, facultyMode, onRefresh }) {
         </p>
       )}
       <p className="whitespace-pre-wrap text-sm text-surface-700 dark:text-surface-300 leading-relaxed">{resource.description}</p>
-      {resource.moderation_reason && <p className="rounded-xl bg-amber-500/10 border border-amber-500/20 p-3 text-xs text-amber-600 dark:text-amber-400 font-medium">Flagged for faculty review: {resource.moderation_reason}</p>}
+      {resource.moderation_reason && <p className="rounded-xl bg-mist-500/10 border border-mist-500/20 p-3 text-xs text-mist-700 dark:text-mist-300 font-medium">Flagged for faculty review: {resource.moderation_reason}</p>}
       {resource.review_note && <p className="text-xs text-surface-500 dark:text-surface-400 italic">Review note: {resource.review_note}</p>}
       {(resource.relevance_score || resource.quality_score) && (
         <p className="text-xs text-surface-500 dark:text-surface-400">
@@ -312,13 +312,13 @@ export default function ResourceLibrary() {
 
         {tab === 'upload' && !isFaculty ? (
           <form onSubmit={submitUpload} className="glass-card-brand grid grid-cols-1 gap-4 p-6 sm:p-8 md:grid-cols-2 rounded-2xl">
-            <label className="text-xs font-semibold uppercase tracking-wider text-surface-700 dark:text-surface-300">Title<input name="title" value={form.title} onChange={updateForm} maxLength={160} required placeholder="e.g. Distributed Systems Final Review Notes" className="mt-1 w-full rounded-xl border border-surface-200 dark:border-white/10 bg-white dark:bg-[#09090e] px-3 py-2.5 text-sm text-surface-900 dark:text-white outline-none focus:ring-2 focus:ring-pink-500" /></label>
-            <label className="text-xs font-semibold uppercase tracking-wider text-surface-700 dark:text-surface-300">Category<select name="category" value={form.category} onChange={updateForm} required className="mt-1 w-full rounded-xl border border-surface-200 dark:border-white/10 bg-white dark:bg-[#09090e] px-3 py-2.5 text-sm text-surface-900 dark:text-white outline-none focus:ring-2 focus:ring-pink-500"><option value="">Select category</option>{CATEGORIES.map(category => <option key={category} value={category}>{category}</option>)}</select></label>
-            <label className="text-xs font-semibold uppercase tracking-wider text-surface-700 dark:text-surface-300">Subject (optional)<input name="subject" value={form.subject} onChange={updateForm} maxLength={100} placeholder="e.g. CS401" className="mt-1 w-full rounded-xl border border-surface-200 dark:border-white/10 bg-white dark:bg-[#09090e] px-3 py-2.5 text-sm text-surface-900 dark:text-white outline-none focus:ring-2 focus:ring-pink-500" /></label>
-            <label className="text-xs font-semibold uppercase tracking-wider text-surface-700 dark:text-surface-300">Semester (optional)<input name="semester" value={form.semester} onChange={updateForm} maxLength={30} placeholder="e.g. Fall 2026" className="mt-1 w-full rounded-xl border border-surface-200 dark:border-white/10 bg-white dark:bg-[#09090e] px-3 py-2.5 text-sm text-surface-900 dark:text-white outline-none focus:ring-2 focus:ring-pink-500" /></label>
-            <label className="text-xs font-semibold uppercase tracking-wider text-surface-700 dark:text-surface-300 md:col-span-2">Description<textarea name="description" value={form.description} onChange={updateForm} required maxLength={3000} rows={4} placeholder="Summarize content and key topics covered..." className="mt-1 w-full rounded-xl border border-surface-200 dark:border-white/10 bg-white dark:bg-[#09090e] px-3 py-2.5 text-sm text-surface-900 dark:text-white outline-none focus:ring-2 focus:ring-pink-500 leading-relaxed" /></label>
-            <label className="text-xs font-semibold uppercase tracking-wider text-surface-700 dark:text-surface-300">File (PDF, TXT, DOCX, PPTX; max 5 MB)<input type="file" accept=".pdf,.txt,.docx,.pptx,.xlsx,.jpg,.jpeg,.png" onChange={event => setFile(event.target.files?.[0] || null)} className="mt-2 block w-full text-xs text-surface-400 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-pink-500/10 file:text-pink-500 hover:file:bg-pink-500/20" /></label>
-            <label className="text-xs font-semibold uppercase tracking-wider text-surface-700 dark:text-surface-300">Or External Link<input type="url" name="external_url" value={form.external_url} onChange={updateForm} placeholder="https://..." className="mt-1 w-full rounded-xl border border-surface-200 dark:border-white/10 bg-white dark:bg-[#09090e] px-3 py-2.5 text-sm text-surface-900 dark:text-white outline-none focus:ring-2 focus:ring-pink-500" /></label>
+            <label className="text-xs font-semibold uppercase tracking-wider text-white">Title<input name="title" value={form.title} onChange={updateForm} maxLength={160} required placeholder="e.g. Distributed Systems Final Review Notes" className="mt-1 w-full rounded-xl border border-surface-200 dark:border-white/10 bg-white/90 dark:bg-[#09090e] px-3 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-pink-500" /></label>
+            <label className="text-xs font-semibold uppercase tracking-wider text-white">Category<select name="category" value={form.category} onChange={updateForm} required className="mt-1 w-full rounded-xl border border-surface-200 dark:border-white/10 bg-white/90 dark:bg-[#09090e] px-3 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-pink-500"><option value="">Select category</option>{CATEGORIES.map(category => <option key={category} value={category}>{category}</option>)}</select></label>
+            <label className="text-xs font-semibold uppercase tracking-wider text-white">Subject (optional)<input name="subject" value={form.subject} onChange={updateForm} maxLength={100} placeholder="e.g. CS401" className="mt-1 w-full rounded-xl border border-surface-200 dark:border-white/10 bg-white/90 dark:bg-[#09090e] px-3 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-pink-500" /></label>
+            <label className="text-xs font-semibold uppercase tracking-wider text-white">Semester (optional)<input name="semester" value={form.semester} onChange={updateForm} maxLength={30} placeholder="e.g. Fall 2026" className="mt-1 w-full rounded-xl border border-surface-200 dark:border-white/10 bg-white/90 dark:bg-[#09090e] px-3 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-pink-500" /></label>
+            <label className="text-xs font-semibold uppercase tracking-wider text-white md:col-span-2">Description<textarea name="description" value={form.description} onChange={updateForm} required maxLength={3000} rows={4} placeholder="Summarize content and key topics covered..." className="mt-1 w-full rounded-xl border border-surface-200 dark:border-white/10 bg-white/90 dark:bg-[#09090e] px-3 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-pink-500 leading-relaxed" /></label>
+            <label className="text-xs font-semibold uppercase tracking-wider text-white">File (PDF, TXT, DOCX, PPTX; max 5 MB)<input type="file" accept=".pdf,.txt,.docx,.pptx,.xlsx,.jpg,.jpeg,.png" onChange={event => setFile(event.target.files?.[0] || null)} className="mt-2 block w-full text-xs text-white/80 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-white/10 file:text-white hover:file:bg-white/20" /></label>
+            <label className="text-xs font-semibold uppercase tracking-wider text-white">Or External Link<input type="url" name="external_url" value={form.external_url} onChange={updateForm} placeholder="https://..." className="mt-1 w-full rounded-xl border border-surface-200 dark:border-white/10 bg-white/90 dark:bg-[#09090e] px-3 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-pink-500" /></label>
             <button type="submit" disabled={submitting} className="btn-primary inline-flex items-center justify-center gap-2 md:col-span-2 text-xs py-3 mt-2"><Upload className="h-4 w-4" /> {submitting ? 'Submitting…' : 'Submit for Faculty Approval'}</button>
           </form>
         ) : null}
@@ -329,7 +329,7 @@ export default function ResourceLibrary() {
               <h2 className="text-lg font-bold text-surface-900 dark:text-white">{tab === 'review' ? 'Pending Faculty Review' : tab === 'mine' ? 'My Submissions' : tab === 'bookmarks' ? 'Saved Resources' : tab === 'recommended' ? 'Recommended for You' : 'Approved Resources'}</h2>
               <button type="button" onClick={() => loadResources()} disabled={loading} className="btn-secondary text-xs inline-flex items-center gap-2"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh</button>
             </div>
-            {error && <div className="rounded-xl bg-red-500/10 border border-red-500/20 p-4 text-sm text-red-500 font-medium">{error}</div>}
+            {error && <div className="rounded-xl bg-soot-500/10 border border-soot-500/20 p-4 text-sm text-soot-600 font-medium">{error}</div>}
             {loading ? <div className="glass-card p-12 text-center text-surface-500"><div className="w-8 h-8 rounded-full border-2 border-pink-500 border-t-transparent animate-spin mx-auto mb-3" />Loading resources…</div> : resources.length ? (
               <div className="grid gap-4">{resources.map(resource => <ResourceCard key={resource.id} resource={resource} facultyMode={tab === 'review'} onRefresh={() => loadResources()} />)}</div>
             ) : (

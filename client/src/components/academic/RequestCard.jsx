@@ -6,16 +6,16 @@ import BadgeDisplay from '../trust/BadgeDisplay';
 const RequestCard = ({ request, onOfferHelp, onViewDetail, isHelper }) => {
   const urgencyBadges = {
     low: 'badge-active',
-    medium: 'bg-sky-500/10 text-sky-500 border border-sky-500/20',
+    medium: 'bg-mist-500/10 text-mist-600 border border-mist-500/20',
     high: 'badge-pending',
     critical: 'badge-error animate-pulse'
   };
 
   const statusColors = {
-    open: 'text-emerald-500',
-    matched: 'text-amber-500',
-    in_progress: 'text-purple-400',
-    resolved: 'text-emerald-400',
+    open: 'text-eucalyptus-600',
+    matched: 'text-mist-600',
+    in_progress: 'text-mist-500',
+    resolved: 'text-eucalyptus-500',
     closed: 'text-slate-500'
   };
 
@@ -34,7 +34,7 @@ const RequestCard = ({ request, onOfferHelp, onViewDetail, isHelper }) => {
       <div>
         <div className="flex justify-between items-start mb-3.5">
           <div className="flex items-center space-x-2">
-            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${urgencyBadges[request.urgency] || urgencyBadges.low}`}>
+            <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider ${urgencyBadges[request.urgency] || urgencyBadges.low}`}>
               {request.urgency}
             </span>
             <span className="text-xs text-slate-400 flex items-center font-medium">
@@ -68,7 +68,7 @@ const RequestCard = ({ request, onOfferHelp, onViewDetail, isHelper }) => {
             {dicebearUrl ? (
               <img src={dicebearUrl} alt={request.anonymous_id} className="w-full h-full object-cover" />
             ) : (
-              <span className="font-mono text-[9px] text-pink-500">PB</span>
+              <span className="font-mono text-xs text-pink-500">PB</span>
             )}
           </div>
           <span className="min-w-0 truncate font-mono text-slate-700 dark:text-slate-300 font-semibold text-xs">
@@ -98,7 +98,7 @@ const RequestCard = ({ request, onOfferHelp, onViewDetail, isHelper }) => {
         )}
 
         {request.status === 'resolved' && (
-          <div className="flex items-center text-emerald-500 text-xs font-bold">
+          <div className="flex items-center text-eucalyptus-600 text-xs font-bold">
             <CheckCircle className="w-3.5 h-3.5 mr-1" />
             Resolved
           </div>

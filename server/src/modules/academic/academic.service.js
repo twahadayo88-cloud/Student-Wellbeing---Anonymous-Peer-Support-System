@@ -44,14 +44,16 @@ async function checkDailyLimit(userId) {
   if (currentCount >= 5) {
     throw new Error('Daily posting limit reached. Try again tomorrow.');
   }
-  
+  return true;
+}
+
+async function incrementDailyLimit(userId) {
+  const today = new Date().toISOString().split('T')[0];
   await query(`
     INSERT INTO daily_post_tracker (user_id, post_date, post_count)
     VALUES (?, ?, 1)
     ON DUPLICATE KEY UPDATE post_count = post_count + 1
   `, [userId, today]);
-  
-  return true;
 }
 
 async function moderateAcademicPost(title, description, userId) {
@@ -83,6 +85,7 @@ async function createHelpRequest(userId, data) {
   `, [userId, anonymousId, subject, urgency, title, description, mod.status, mod.reason || null]);
 
   const requestId = res.insertId;
+  await incrementDailyLimit(userId);
 
   if (mod.status === 'hold') {
     await safetyService.addToModerationQueue('academic_request', requestId, `${title}: ${description}`, userId, 'MEDIUM', mod.reason);
@@ -106,7 +109,7 @@ async function createHelpRequest(userId, data) {
   return { id: requestId, moderation: mod };
 }
 
-async function getOpenRequests(subject = null) {
+async function getOpenRequests(subject = null, search = null) {
   await query('UPDATE chat_requests SET status = "expired" WHERE status = "pending" AND expires_at < NOW() AND academic_request_id IS NOT NULL');
   await query(`
     UPDATE academic_requests ar
@@ -127,6 +130,11 @@ async function getOpenRequests(subject = null) {
   if (subject) {
     sql += ' AND ar.subject = ?';
     params.push(subject);
+  }
+  if (search && typeof search === 'string' && search.trim()) {
+    sql += ' AND (ar.title LIKE ? OR ar.description LIKE ? OR ar.subject LIKE ?)';
+    const pattern = `%${search.trim()}%`;
+    params.push(pattern, pattern, pattern);
   }
   
   sql += ' ORDER BY ar.created_at DESC';
@@ -158,7 +166,8 @@ async function getHelperListing(userId) {
 async function getMyRequests(userId) {
   const [rows] = await query(`
     SELECT ar.id, ar.anonymous_id, ar.subject, ar.urgency, ar.title, ar.description,
-      ar.status, ar.created_at, ar.matched_at, ar.resolved_at, ar.closed_at,
+      ar.status, ar.ai_moderation_status, ar.ai_moderation_reason, ar.appeal_status,
+      ar.created_at, ar.matched_at, ar.resolved_at, ar.closed_at,
       helper.anonymous_id AS matched_helper_anonymous_id, bt.current_tier as badge_tier
     FROM academic_requests ar
     LEFT JOIN badge_tiers bt ON ar.user_id = bt.user_id

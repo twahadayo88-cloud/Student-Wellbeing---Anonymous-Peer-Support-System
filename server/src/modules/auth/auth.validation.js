@@ -65,4 +65,47 @@ function validateLogin(body) {
   return { isValid: errors.length === 0, errors };
 }
 
-module.exports = { validateRegister, validateLogin };
+function validateForgotPassword(body) {
+  const errors = [];
+  if (!body.email || typeof body.email !== 'string') {
+    errors.push('Email is required');
+  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email.trim())) {
+    errors.push('Invalid email format');
+  }
+  return { isValid: errors.length === 0, errors };
+}
+
+function validateVerifyOTP(body) {
+  const errors = [];
+  if (!body.email || typeof body.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email.trim())) {
+    errors.push('Valid email is required');
+  }
+  if (!body.otp || typeof body.otp !== 'string' || !/^\d{6}$/.test(body.otp.trim())) {
+    errors.push('A valid 6-digit verification code is required');
+  }
+  return { isValid: errors.length === 0, errors };
+}
+
+function validateResetPassword(body) {
+  const errors = [];
+  if (!body.email || typeof body.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email.trim())) {
+    errors.push('Valid email is required');
+  }
+  if (!body.newPassword || typeof body.newPassword !== 'string') {
+    errors.push('New password is required');
+  } else {
+    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+    if (!passwordRegex.test(body.newPassword)) {
+      errors.push('Password must be at least 8 characters and include uppercase, lowercase, number, and special character');
+    }
+  }
+  return { isValid: errors.length === 0, errors };
+}
+
+module.exports = {
+  validateRegister,
+  validateLogin,
+  validateForgotPassword,
+  validateVerifyOTP,
+  validateResetPassword,
+};

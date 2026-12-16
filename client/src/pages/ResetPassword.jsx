@@ -26,8 +26,9 @@ export default function ResetPassword() {
   const passwordRequirements = [
     { label: 'At least 8 characters', test: (p) => p.length >= 8 },
     { label: 'One uppercase letter', test: (p) => /[A-Z]/.test(p) },
+    { label: 'One lowercase letter', test: (p) => /[a-z]/.test(p) },
     { label: 'One number', test: (p) => /[0-9]/.test(p) },
-    { label: 'One special character', test: (p) => /[^A-Za-z0-9]/.test(p) },
+    { label: 'One special character (@$!%*?&)', test: (p) => /[@$!%*?&]/.test(p) },
   ];
 
   const handleSubmit = async (e) => {
@@ -82,7 +83,7 @@ export default function ResetPassword() {
             <div className="text-center mb-8">
               <div
                 className="w-14 h-14 rounded-2xl flex items-center justify-center text-white font-extrabold text-xl mx-auto mb-4 shadow-lg shadow-pink-500/30"
-                style={{ background: 'linear-gradient(135deg, #ec4899, #ef4444, #f59e0b)' }}
+                style={{ background: 'linear-gradient(135deg, #6c7a89, #596674, #414c57)' }}
               >
                 PB
               </div>
@@ -98,7 +99,7 @@ export default function ResetPassword() {
               <motion.div
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className="mb-6 p-3.5 bg-red-500/10 dark:bg-red-500/15 text-red-600 dark:text-red-400 rounded-xl text-xs border border-red-500/30 font-medium flex items-start gap-2"
+                className="mb-6 p-3.5 bg-soot-500/10 dark:bg-soot-500/15 text-soot-600 dark:text-soot-400 rounded-xl text-xs border border-soot-500/30 font-medium flex items-start gap-2"
               >
                 <ShieldAlert className="w-4 h-4 mt-0.5 shrink-0" />
                 <span>{error}</span>
@@ -158,7 +159,7 @@ export default function ResetPassword() {
 
               {/* Password Requirements UI */}
               <div className="bg-slate-100/70 dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/5 p-4 rounded-xl space-y-2">
-                <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2 font-mono">
+                <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2 font-mono">
                   Requirements
                 </p>
                 {passwordRequirements.map((req, idx) => {
@@ -166,7 +167,7 @@ export default function ResetPassword() {
                   return (
                     <div key={idx} className="flex items-center gap-2 text-xs">
                       {isMet ? (
-                        <Check className="w-4 h-4 text-emerald-500 shrink-0" />
+                        <Check className="w-4 h-4 text-eucalyptus-600 shrink-0" />
                       ) : (
                         <X className="w-4 h-4 text-slate-400 dark:text-slate-600 shrink-0" />
                       )}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowUpRight, Check, Eye, History, RefreshCw, X } from 'lucide-react';
+import { ArrowUpRight, Check, Eye, History, RefreshCw, ShieldCheck, X } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import api from '../services/api';
 import useAuth from '../hooks/useAuth';
@@ -7,47 +7,85 @@ import Sidebar from '../components/layout/Sidebar';
 import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
 
-const demoFacultyComplaints = [
-  {
-    id: 'DEMO-01',
-    category: 'academic_dispute',
-    reason: 'A group-project contribution disagreement needs a neutral review. Both students have been asked to share their perspective.',
-    status: 'under_review',
-    is_flagged: false,
-    reporter_anonymous_id: 'CalmOwl#2041',
-    reported_anonymous_id: 'BrightFox#7812',
-  },
-  {
-    id: 'DEMO-02',
-    category: 'privacy_violation',
-    reason: 'A student reports that a private message was shared with classmates without permission.',
-    status: 'open',
-    is_flagged: true,
-    reporter_anonymous_id: 'QuietPanda#3560',
-    reported_anonymous_id: 'KindHawk#9124',
-    evidence_ref: 'Sample evidence reference',
-  },
-  {
-    id: 'DEMO-03',
-    category: 'abusive_language',
-    reason: 'A student requests help addressing repeated disrespectful comments in a class discussion.',
-    status: 'under_review',
-    is_flagged: false,
-    reporter_anonymous_id: 'BlueKoala#6385',
-    reported_anonymous_id: 'SwiftDeer#4729',
-  },
+const HISTORY_ACTIONS = [
+  'COMPLAINT_SUBMITTED',
+  'COMPLAINT_ASSIGNED',
+  'COMPLAINT_RESOLVED',
+  'COMPLAINT_REJECTED',
+  'COMPLAINT_ESCALATED',
+  'IDENTITY_REVEAL_REQUESTED',
+  'IDENTITY_REVEAL_APPROVED',
 ];
+
+function formatActor(entry) {
+  const role = entry.actor_role ? entry.actor_role.replace(/_/g, ' ') : 'system';
+  if (entry.actor_anonymous_id) {
+    return `${entry.actor_anonymous_id} (${role})`;
+  }
+  return entry.actor_id ? `${role} #${entry.actor_id}` : 'Deleted / System';
+}
+
+function formatDetails(details) {
+  if (!details) return '';
+  let parsed = details;
+  if (typeof details === 'string') {
+    try {
+      parsed = JSON.parse(details);
+    } catch {
+      return details;
+    }
+  }
+  if (typeof parsed !== 'object') return String(parsed);
+  if (parsed.note) return parsed.note;
+  if (parsed.justification) return `Justification: ${parsed.justification}`;
+  if (parsed.faculty_id) return `Assigned to faculty #${parsed.faculty_id}`;
+  if (parsed.revealed_user_id) return `Revealed user #${parsed.revealed_user_id}`;
+  if (parsed.category) {
+    return `Category: ${String(parsed.category).replace(/_/g, ' ')} · Priority: ${parsed.priority || 'normal'}`;
+  }
+  return JSON.stringify(parsed);
+}
 
 export default function ComplaintReview() {
   const { user } = useAuth();
   const isFaculty = user?.role === 'faculty';
+  const isHigherAuthority = user?.role === 'admin' || user?.role === 'super_admin';
+
   const [complaints, setComplaints] = useState([]);
   const [pendingReveals, setPendingReveals] = useState([]);
+  const [revealedIdentity, setRevealedIdentity] = useState(null);
   const [notes, setNotes] = useState({});
   const [justifications, setJustifications] = useState({});
   const [audits, setAudits] = useState({});
+  const [historyRows, setHistoryRows] = useState([]);
+  const [historyComplaintId, setHistoryComplaintId] = useState('');
+  const [historyActionFilter, setHistoryActionFilter] = useState('ALL');
+  const [historyHasMore, setHistoryHasMore] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  const loadHistory = useCallback(async (complaintIdVal = historyComplaintId, actionVal = historyActionFilter, append = false) => {
+    if (!isHigherAuthority) return;
+    setHistoryLoading(true);
+    try {
+      const params = { limit: 50, offset: append ? historyRows.length : 0 };
+      if (complaintIdVal && /^\d+$/.test(String(complaintIdVal).trim())) {
+        params.complaint_id = String(complaintIdVal).trim();
+      }
+      if (actionVal && actionVal !== 'ALL') {
+        params.action = actionVal;
+      }
+      const response = await api.get('/complaints/admin/history', { params });
+      const rows = response.data.data || [];
+      setHistoryRows(prev => (append ? [...prev, ...rows] : rows));
+      setHistoryHasMore(rows.length === 50);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not load permanent complaint history.');
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [isHigherAuthority, historyComplaintId, historyActionFilter, historyRows.length]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -56,29 +94,37 @@ export default function ComplaintReview() {
       if (isFaculty) {
         const response = await api.get('/complaints/faculty/mine');
         setComplaints(response.data.data || []);
-      } else {
-        const [complaintResponse, revealResponse] = await Promise.all([
+      } else if (isHigherAuthority) {
+        const [complaintResponse, revealResponse, historyResponse] = await Promise.all([
           api.get('/complaints/admin/escalated'),
           api.get('/complaints/admin/reveal-pending'),
+          api.get('/complaints/admin/history'),
         ]);
         setComplaints(complaintResponse.data.data || []);
         setPendingReveals(revealResponse.data.data || []);
+        setHistoryRows(historyResponse.data.data || []);
       }
     } catch (err) {
       setError(err.response?.data?.message || 'Could not load the complaint queue.');
     } finally {
       setLoading(false);
     }
-  }, [isFaculty]);
+  }, [isFaculty, isHigherAuthority]);
 
   useEffect(() => {
     load();
   }, [load]);
 
   const review = async (complaintId, action) => {
+    const note = (notes[complaintId] || '').trim();
+    if (action !== 'resolve' && note.length < 10) {
+      toast.error('Please enter a note of at least 10 characters to reject or escalate.');
+      return;
+    }
     try {
-      await api.patch(`/complaints/${complaintId}/review`, { action, note: notes[complaintId] || '' });
+      await api.patch(`/complaints/${complaintId}/review`, { action, note });
       toast.success(`Complaint ${{ resolve: 'resolved', reject: 'rejected', escalate: 'escalated' }[action]}.`);
+      setNotes(current => ({ ...current, [complaintId]: '' }));
       await load();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Could not update complaint.');
@@ -86,9 +132,15 @@ export default function ComplaintReview() {
   };
 
   const resolve = async (complaintId, action) => {
+    const note = (notes[complaintId] || '').trim();
+    if (note.length < 10) {
+      toast.error('Please enter a resolution or rejection note of at least 10 characters.');
+      return;
+    }
     try {
-      await api.post(`/complaints/${complaintId}/resolve`, { action, note: notes[complaintId] || '' });
+      await api.post(`/complaints/${complaintId}/resolve`, { action, note });
       toast.success(`Complaint ${action === 'reject' ? 'rejected' : 'resolved'}.`);
+      setNotes(current => ({ ...current, [complaintId]: '' }));
       await load();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Could not update complaint.');
@@ -124,162 +176,305 @@ export default function ComplaintReview() {
   const approveReveal = async (recordId) => {
     try {
       const response = await api.post(`/complaints/reveal-approve/${recordId}`);
-      toast.success(`Identity revealed: ${response.data.data?.email || 'user no longer exists'}`);
+      const revealed = response.data.data;
+      setRevealedIdentity(revealed || { email: 'Account no longer exists' });
+      toast.success(`Identity revealed: ${revealed?.email || 'user no longer exists'}`);
       await load();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Could not approve reveal. A different administrator must approve it.');
     }
   };
 
-  if (!['faculty', 'admin', 'super_admin'].includes(user?.role)) {
+  if (!isFaculty && !isHigherAuthority) {
     return <div className="p-8 text-center text-surface-500">This review portal is not available for your role.</div>;
   }
 
   const title = isFaculty ? 'Assigned Complaints' : 'Escalated Complaints';
-  const showingDemoComplaints = isFaculty && !loading && !error && complaints.length === 0;
-  const visibleComplaints = showingDemoComplaints ? demoFacultyComplaints : complaints;
 
   return (
     <>
       {isFaculty ? <Sidebar /> : <Navbar />}
-      <main className={`min-h-screen bg-[#09090e] px-4 pb-12 sm:px-6 lg:px-8 ${isFaculty ? 'ml-16 pt-6 sm:ml-64' : 'pt-24'}`}>
-      <div className="mx-auto max-w-5xl space-y-6">
-        <header className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-pink-500/10 border border-pink-500/20 text-pink-500 text-xs font-bold uppercase tracking-wider mb-2">
-              <History className="w-3.5 h-3.5" />
-              Administrative Trust Portal
+      <main className={`min-h-screen bg-[#F2EFE2] dark:bg-[#1D2324] px-4 pb-12 sm:px-6 lg:px-8 transition-colors ${isFaculty ? 'ml-16 pt-6 sm:ml-64' : 'pt-24'}`}>
+        <div className="mx-auto max-w-5xl space-y-6">
+          <header className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-pink-500/10 border border-pink-500/20 text-pink-600 dark:text-pink-400 text-xs font-bold uppercase tracking-wider mb-2">
+                <History className="w-3.5 h-3.5" />
+                {isFaculty ? 'Faculty Portal · Level 1 Review' : 'Higher Authority · Level 2 Review'}
+              </div>
+              <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white">
+                {title.replace('Complaints', '')} <span className="brand-text">Complaints</span>
+              </h1>
+              <p className="mt-1 text-sm text-slate-600 dark:text-surface-400">
+                {isFaculty
+                  ? 'Only complaints assigned to your account are shown here. Escalate cases only when Level 2 intervention is required.'
+                  : 'Escalated safety cases under Level 2 administration. Identity reveal requires dual-party validation.'}
+              </p>
             </div>
-            <h1 className="text-3xl font-extrabold text-white">{title.replace('Complaints', '')} <span className="brand-text">Complaints</span></h1>
-            <p className="mt-1 text-sm text-surface-400">
-              {isFaculty
-                ? 'Only complaints assigned to your department/account are shown.'
-                : 'Escalated safety cases under Level 2 administration. Identity reveal requires dual-party validation.'}
-            </p>
-          </div>
-          <button type="button" onClick={load} disabled={loading} className="btn-secondary text-xs inline-flex items-center gap-2">
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
-          </button>
-        </header>
+            <button type="button" onClick={load} disabled={loading} className="btn-secondary text-xs inline-flex items-center gap-2">
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
+            </button>
+          </header>
 
-        {error && <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-400">{error}</div>}
+          {error && <div className="rounded-xl border border-soot-500/20 bg-soot-500/10 p-4 text-sm text-soot-600 dark:text-soot-400">{error}</div>}
 
-        {!isFaculty && pendingReveals.length > 0 && (
-          <section className="space-y-3">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-amber-400">Pending Identity Approvals</h2>
-            {pendingReveals.map(item => (
-              <div key={item.record_id} className="glass-card-brand flex flex-wrap items-center justify-between gap-4 p-5 rounded-2xl">
-                <div>
-                  <p className="text-sm font-mono font-bold text-white">Complaint #{item.complaint_id}</p>
-                  <p className="mt-1 text-xs text-surface-300">Justification: {item.justification}</p>
-                </div>
-                <button type="button" onClick={() => approveReveal(item.record_id)} className="btn-primary text-xs inline-flex items-center gap-2">
-                  <Eye className="h-4 w-4" /> Approve Reveal
-                </button>
+          {isHigherAuthority && revealedIdentity && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-mist-500/30 bg-mist-500/10 p-4 text-sm text-mist-900 dark:text-mist-200">
+              <div>
+                <p className="font-bold">Approved Identity Reveal{revealedIdentity.complaint_id ? ` · Case #${revealedIdentity.complaint_id}` : ''}</p>
+                <p className="mt-0.5 font-mono text-xs">Real Account Email: {revealedIdentity.email || 'Account unavailable'}</p>
               </div>
-            ))}
-          </section>
-        )}
+              <button type="button" onClick={() => setRevealedIdentity(null)} className="btn-secondary text-xs">
+                Dismiss
+              </button>
+            </div>
+          )}
 
-        {loading ? (
-          <div className="glass-card p-12 text-center text-surface-400">
-            <div className="w-8 h-8 rounded-full border-2 border-pink-500 border-t-transparent animate-spin mx-auto mb-3" />
-            Loading review queue...
-          </div>
-        ) : visibleComplaints.length === 0 ? (
-          <div className="glass-card p-12 text-center text-surface-400">No complaints in this queue.</div>
-        ) : (
-          <div className="space-y-4">
-            {showingDemoComplaints && (
-              <div className="rounded-xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
-                Demo data only: these sample complaints are fictional and read-only. No real complaints are currently assigned to you.
-              </div>
-            )}
-            {visibleComplaints.map(item => (
-              <article key={item.id} className="glass-card space-y-4 border-l-4 border-l-pink-500 p-6 rounded-2xl border border-white/5 hover:border-pink-500/30 transition-all">
-                <header className="flex flex-wrap items-center justify-between gap-3">
+          {isHigherAuthority && pendingReveals.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="text-sm font-bold uppercase tracking-wider text-mist-700 dark:text-mist-300">Pending Identity Approvals</h2>
+              {pendingReveals.map(item => (
+                <div key={item.record_id} className="glass-card-brand flex flex-wrap items-center justify-between gap-4 p-5 rounded-2xl bg-white dark:bg-[#111118] border border-slate-200 dark:border-slate-800">
                   <div>
-                    <p className="text-base font-bold capitalize text-white">{item.category.replace(/_/g, ' ')}</p>
-                    <p className="mt-1 text-xs font-mono text-surface-400">
-                      Case #{item.id} · Reporter <span className="text-pink-400">{item.reporter_anonymous_id || 'anonymous'}</span> · Reported <span className="text-amber-400">{item.reported_anonymous_id || 'content'}</span>
+                    <p className="text-sm font-mono font-bold text-slate-900 dark:text-white">
+                      Complaint #{item.complaint_id}
+                      {item.reported_anonymous_id ? ` · Target ${item.reported_anonymous_id}` : ''}
                     </p>
+                    {item.requested_by_anonymous_id && (
+                      <p className="mt-0.5 text-xs text-slate-500 dark:text-surface-400">
+                        Requested by: {item.requested_by_anonymous_id}
+                      </p>
+                    )}
+                    <p className="mt-1 text-xs text-slate-700 dark:text-surface-300">Justification: {item.justification}</p>
                   </div>
-                  <div className="flex items-center gap-2">
-                    {showingDemoComplaints && <span className="rounded-full bg-amber-500/10 border border-amber-500/20 px-2.5 py-1 text-xs font-bold text-amber-300">Demo</span>}
-                    {item.is_flagged ? <span className="rounded-full bg-rose-500/10 border border-rose-500/20 px-2.5 py-1 text-xs font-bold text-rose-400">Priority review</span> : null}
-                    <span className="rounded-full bg-white/5 border border-white/10 px-2.5 py-1 text-xs font-mono font-semibold capitalize text-surface-300">{item.status.replace(/_/g, ' ')}</span>
-                  </div>
-                </header>
-
-                <p className="whitespace-pre-wrap text-sm text-surface-200 leading-relaxed">{item.reason}</p>
-                {item.evidence_ref && <p className="text-xs font-mono text-surface-400">Evidence reference: {item.evidence_ref}</p>}
-                {item.faculty_note && <p className="rounded-xl bg-white/5 border border-white/5 p-3 text-xs text-surface-300">Review note: {item.faculty_note}</p>}
-
-                {!showingDemoComplaints && (
-                  <>
-                <textarea
-                  rows={2}
-                  maxLength={1000}
-                  value={notes[item.id] || ''}
-                  onChange={event => setNotes(current => ({ ...current, [item.id]: event.target.value }))}
-                  placeholder={isFaculty ? 'Add a resolution, rejection, or escalation note' : 'Add a resolution or rejection note'}
-                  className="w-full rounded-xl border border-white/10 bg-[#09090e] p-3 text-sm text-white outline-none focus:ring-2 focus:ring-pink-500 leading-relaxed"
-                />
-
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {isFaculty ? (
-                    <>
-                      <button type="button" onClick={() => review(item.id, 'resolve')} className="btn-secondary text-xs inline-flex items-center gap-2"><Check className="h-3.5 w-3.5 text-emerald-400" /> Resolve</button>
-                      <button type="button" onClick={() => review(item.id, 'reject')} className="btn-secondary text-xs inline-flex items-center gap-2"><X className="h-3.5 w-3.5 text-rose-400" /> Reject</button>
-                      <button type="button" onClick={() => review(item.id, 'escalate')} className="btn-primary text-xs inline-flex items-center gap-2"><ArrowUpRight className="h-3.5 w-3.5" /> Escalate</button>
-                    </>
-                  ) : (
-                    <>
-                      <button type="button" onClick={() => resolve(item.id, 'resolve')} className="btn-secondary text-xs inline-flex items-center gap-2"><Check className="h-3.5 w-3.5 text-emerald-400" /> Resolve</button>
-                      <button type="button" onClick={() => resolve(item.id, 'reject')} className="btn-secondary text-xs inline-flex items-center gap-2"><X className="h-3.5 w-3.5 text-rose-400" /> Reject</button>
-                      {item.reported_anonymous_id && (
-                        <button
-                          type="button"
-                          onClick={() => requestReveal(item.id)}
-                          disabled={(justifications[item.id] || '').trim().length < 20}
-                          className="btn-secondary text-xs inline-flex items-center gap-2 disabled:opacity-50"
-                        >
-                          <Eye className="h-3.5 w-3.5 text-pink-500" /> Request Identity Reveal
-                        </button>
-                      )}
-                    </>
-                  )}
-                  {!isFaculty && <button type="button" onClick={() => toggleAudit(item.id)} className="btn-secondary text-xs inline-flex items-center gap-2"><History className="h-3.5 w-3.5" /> {audits[item.id] ? 'Hide History' : 'View Audit Trail'}</button>}
+                  <button type="button" onClick={() => approveReveal(item.record_id)} className="btn-primary text-xs inline-flex items-center gap-2">
+                    <Eye className="h-4 w-4" /> Approve Reveal
+                  </button>
                 </div>
+              ))}
+            </section>
+          )}
 
-                {!isFaculty && item.reported_anonymous_id && (
+          {loading ? (
+            <div className="glass-card p-12 text-center text-slate-500 dark:text-surface-400">
+              <div className="w-8 h-8 rounded-full border-2 border-pink-500 border-t-transparent animate-spin mx-auto mb-3" />
+              Loading review queue...
+            </div>
+          ) : complaints.length === 0 ? (
+            <div className="glass-card p-12 text-center text-slate-500 dark:text-surface-400 bg-white dark:bg-[#111118] border border-slate-200 dark:border-slate-800 rounded-2xl">
+              <ShieldCheck className="w-10 h-10 text-eucalyptus-600 mx-auto mb-3 opacity-80" />
+              <p className="font-semibold text-slate-800 dark:text-white">
+                {isFaculty ? 'No complaints currently assigned to you.' : 'No escalated complaints in the Level 2 queue.'}
+              </p>
+              <p className="text-xs mt-1">
+                {isFaculty
+                  ? 'New student complaints assigned to you will appear here automatically.'
+                  : 'Cases appear here only when a faculty reviewer escalates them to Higher Authority.'}
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {complaints.map(item => (
+                <article key={item.id} className="glass-card space-y-4 border-l-4 border-l-pink-500 p-6 rounded-2xl bg-white dark:bg-[#111118] border border-slate-200 dark:border-white/5 hover:border-pink-500/30 transition-all">
+                  <header className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-base font-bold capitalize text-slate-900 dark:text-white">
+                        {String(item.category || 'other').replace(/_/g, ' ')}
+                      </p>
+                      <p className="mt-1 text-xs font-mono text-slate-500 dark:text-surface-400">
+                        Case #{item.id} · Reporter <span className="text-pink-600 dark:text-pink-400">{item.reporter_anonymous_id || 'anonymous'}</span> · Reported <span className="text-mist-700 dark:text-mist-300">{item.reported_anonymous_id || 'content'}</span>
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {item.priority === 'high' && (
+                        <span className="rounded-full bg-soot-600/10 border border-soot-500/20 px-2.5 py-1 text-xs font-bold text-soot-600 dark:text-soot-400">
+                          High Priority
+                        </span>
+                      )}
+                      {item.is_flagged && item.priority !== 'high' ? (
+                        <span className="rounded-full bg-mist-500/10 border border-mist-500/20 px-2.5 py-1 text-xs font-bold text-mist-700 dark:text-mist-300">
+                          Abuse Flag
+                        </span>
+                      ) : null}
+                      <span className="rounded-full bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 px-2.5 py-1 text-xs font-mono font-semibold capitalize text-slate-700 dark:text-surface-300">
+                        {String(item.status || 'open').replace(/_/g, ' ')}
+                      </span>
+                    </div>
+                  </header>
+
+                  <p className="whitespace-pre-wrap text-sm text-slate-700 dark:text-surface-200 leading-relaxed">{item.reason}</p>
+                  {item.evidence_ref && <p className="text-xs font-mono text-slate-500 dark:text-surface-400">Evidence reference: {item.evidence_ref}</p>}
+                  {item.faculty_note && (
+                    <p className="rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/5 p-3 text-xs text-slate-700 dark:text-surface-300">
+                      Faculty note: {item.faculty_note}
+                    </p>
+                  )}
+
                   <textarea
                     rows={2}
                     maxLength={1000}
-                    value={justifications[item.id] || ''}
-                    onChange={event => setJustifications(current => ({ ...current, [item.id]: event.target.value }))}
-                    placeholder="Identity reveal justification (at least 20 characters required by safety charter)"
-                    className="w-full rounded-xl border border-white/10 bg-[#09090e] p-3 text-sm text-white outline-none focus:ring-2 focus:ring-pink-500"
+                    value={notes[item.id] || ''}
+                    onChange={event => setNotes(current => ({ ...current, [item.id]: event.target.value }))}
+                    placeholder={
+                      isFaculty
+                        ? 'Review note (10+ characters required for Reject or Escalate; optional for Resolve)'
+                        : 'Resolution or rejection note (at least 10 characters required)'
+                    }
+                    className="w-full rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-[#09090e] p-3 text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-pink-500 leading-relaxed"
                   />
-                )}
 
-                {audits[item.id] && (
-                  <ol className="space-y-2 border-t border-white/10 pt-4">
-                    {audits[item.id].map(entry => (
-                      <li key={entry.id} className="text-xs text-surface-400 font-mono">
-                        <span className="font-bold text-pink-400">{entry.action}</span> · {new Date(entry.created_at).toLocaleString()} · {entry.details?.note || entry.details?.faculty_note || ''}
-                      </li>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {isFaculty ? (
+                      <>
+                        <button type="button" onClick={() => review(item.id, 'resolve')} className="btn-secondary text-xs inline-flex items-center gap-2">
+                          <Check className="h-3.5 w-3.5 text-eucalyptus-600" /> Resolve
+                        </button>
+                        <button type="button" onClick={() => review(item.id, 'reject')} className="btn-secondary text-xs inline-flex items-center gap-2">
+                          <X className="h-3.5 w-3.5 text-soot-600" /> Reject
+                        </button>
+                        <button type="button" onClick={() => review(item.id, 'escalate')} className="btn-primary text-xs inline-flex items-center gap-2">
+                          <ArrowUpRight className="h-3.5 w-3.5" /> Escalate to Level 2
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button type="button" onClick={() => resolve(item.id, 'resolve')} className="btn-secondary text-xs inline-flex items-center gap-2">
+                          <Check className="h-3.5 w-3.5 text-eucalyptus-600" /> Resolve
+                        </button>
+                        <button type="button" onClick={() => resolve(item.id, 'reject')} className="btn-secondary text-xs inline-flex items-center gap-2">
+                          <X className="h-3.5 w-3.5 text-soot-600" /> Reject
+                        </button>
+                        {item.reported_anonymous_id && (
+                          <button
+                            type="button"
+                            onClick={() => requestReveal(item.id)}
+                            disabled={(justifications[item.id] || '').trim().length < 20}
+                            className="btn-secondary text-xs inline-flex items-center gap-2 disabled:opacity-50"
+                          >
+                            <Eye className="h-3.5 w-3.5 text-pink-500" /> Request Identity Reveal
+                          </button>
+                        )}
+                        <button type="button" onClick={() => toggleAudit(item.id)} className="btn-secondary text-xs inline-flex items-center gap-2">
+                          <History className="h-3.5 w-3.5" /> {audits[item.id] ? 'Hide History' : 'View Audit Trail'}
+                        </button>
+                      </>
+                    )}
+                  </div>
+
+                  {isHigherAuthority && item.reported_anonymous_id && (
+                    <textarea
+                      rows={2}
+                      maxLength={1000}
+                      value={justifications[item.id] || ''}
+                      onChange={event => setJustifications(current => ({ ...current, [item.id]: event.target.value }))}
+                      placeholder="Identity reveal justification (at least 20 characters required; needs secondary admin approval)"
+                      className="w-full rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-[#09090e] p-3 text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-pink-500"
+                    />
+                  )}
+
+                  {audits[item.id] && (
+                    <ol className="space-y-2 border-t border-slate-200 dark:border-white/10 pt-4">
+                      {audits[item.id].map(entry => (
+                        <li key={entry.id} className="text-xs text-slate-600 dark:text-surface-400 font-mono">
+                          <span className="font-bold text-pink-600 dark:text-pink-400">{entry.action}</span>
+                          {' · '}{formatActor(entry)}
+                          {' · '}{new Date(entry.created_at).toLocaleString()}
+                          {formatDetails(entry.details) ? ` · ${formatDetails(entry.details)}` : ''}
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </article>
+              ))}
+            </div>
+          )}
+
+          {isHigherAuthority && (
+            <section className="glass-card rounded-2xl bg-white dark:bg-[#111118] border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <History className="w-5 h-5 text-pink-500" /> Permanent Complaint Audit Trail
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-surface-400 mt-0.5">
+                    Append-only permanent record of every submission, assignment, escalation, resolution, and identity reveal. Higher Authority access only.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    value={historyComplaintId}
+                    onChange={event => setHistoryComplaintId(event.target.value)}
+                    placeholder="Case #ID"
+                    className="w-28 rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-[#09090e] px-3 py-1.5 text-xs text-slate-900 dark:text-white"
+                    aria-label="Filter permanent history by complaint ID"
+                  />
+                  <select
+                    value={historyActionFilter}
+                    onChange={event => setHistoryActionFilter(event.target.value)}
+                    className="rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-[#09090e] px-3 py-1.5 text-xs text-slate-900 dark:text-white"
+                    aria-label="Filter permanent history by action"
+                  >
+                    <option value="ALL">All actions</option>
+                    {HISTORY_ACTIONS.map(action => (
+                      <option key={action} value={action}>{action}</option>
                     ))}
-                  </ol>
-                )}
-                  </>
-                )}
-              </article>
-            ))}
-          </div>
-        )}
-      </div>
-    </main>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => loadHistory(historyComplaintId, historyActionFilter)}
+                    disabled={historyLoading}
+                    className="btn-secondary text-xs"
+                  >
+                    {historyLoading ? 'Loading…' : 'Query'}
+                  </button>
+                </div>
+              </div>
+
+              {historyRows.length === 0 ? (
+                <p className="text-xs text-slate-500 dark:text-surface-400 py-4 text-center">No audit history entries match this filter.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-slate-200 dark:border-white/10 text-slate-500 dark:text-surface-400 uppercase font-mono">
+                      <tr>
+                        <th className="py-2 pr-3">Case</th>
+                        <th className="py-2 pr-3">Action</th>
+                        <th className="py-2 pr-3">Who</th>
+                        <th className="py-2 pr-3">Details</th>
+                        <th className="py-2">When</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-white/5 font-mono">
+                      {historyRows.map(entry => (
+                        <tr key={entry.id}>
+                          <td className="py-2.5 pr-3 font-bold text-slate-900 dark:text-white">#{entry.complaint_id}</td>
+                          <td className="py-2.5 pr-3 text-pink-600 dark:text-pink-400 font-semibold">{entry.action}</td>
+                          <td className="py-2.5 pr-3 text-slate-700 dark:text-surface-300">{formatActor(entry)}</td>
+                          <td className="py-2.5 pr-3 text-slate-600 dark:text-surface-400 font-sans">{formatDetails(entry.details)}</td>
+                          <td className="py-2.5 text-slate-500 dark:text-surface-400 whitespace-nowrap">{new Date(entry.created_at).toLocaleString()}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {historyHasMore && (
+                    <div className="pt-3 text-center">
+                      <button
+                        type="button"
+                        onClick={() => loadHistory(historyComplaintId, historyActionFilter, true)}
+                        disabled={historyLoading}
+                        className="btn-secondary text-xs"
+                      >
+                        {historyLoading ? 'Loading…' : 'Load More History'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
+          )}
+        </div>
+      </main>
       <div className={isFaculty ? 'ml-16 sm:ml-64' : ''}>
         <Footer />
       </div>

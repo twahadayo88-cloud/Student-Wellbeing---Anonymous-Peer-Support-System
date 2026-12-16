@@ -25,6 +25,11 @@ async function createChatRequest(senderId, receiverAnonymousId, subjectContext) 
     throw AppError.badRequest('You cannot send a chat request to yourself');
   }
 
+  const communicationService = require('../communication/communication.service');
+  if (await communicationService.checkIfBlocked(senderId, receiverId)) {
+    throw AppError.forbidden('You cannot send a chat request to this user');
+  }
+
   const [existing] = await query(
     'SELECT id FROM chat_requests WHERE sender_id = ? AND receiver_id = ? AND status = "pending" AND (expires_at > NOW() OR expires_at IS NULL)',
     [senderId, receiverId]

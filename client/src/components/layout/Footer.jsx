@@ -9,7 +9,7 @@ export default function Footer() {
           <div className="flex items-center gap-2.5">
             <div
               className="w-7 h-7 rounded-lg flex items-center justify-center text-white font-extrabold text-xs shadow-md shadow-pink-500/20"
-              style={{ background: 'linear-gradient(135deg, #ec4899, #ef4444, #f59e0b)' }}
+              style={{ background: 'linear-gradient(135deg, #6c7a89, #596674, #414c57)' }}
             >
               PB
             </div>

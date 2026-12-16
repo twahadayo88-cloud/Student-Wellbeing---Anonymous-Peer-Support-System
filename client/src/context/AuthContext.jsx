@@ -1,4 +1,5 @@
 import { createContext, useState, useEffect, useCallback } from 'react';
+import api from '../services/api';
 
 /**
  * AuthContext — manages authentication state across the app.
@@ -74,6 +75,10 @@ export function AuthProvider({ children }) {
   }, []);
 
   const logout = useCallback(() => {
+    const activeToken = sessionStorage.getItem('pb_token');
+    if (activeToken) {
+      api.post('/auth/logout').catch(() => {});
+    }
     setUser(null);
     setToken(null);
     sessionStorage.removeItem('pb_token');

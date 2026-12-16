@@ -55,7 +55,7 @@ class MoodService {
 
     let finalNote = typeof rawNote === 'string' ? rawNote.trim() || null : null;
     if (finalNote) {
-      const safetyResult = await contentSafety.analyzeContent(finalNote);
+      const safetyResult = await contentSafety.analyzeContent(finalNote, { useAi: true });
       if (safetyResult.isFlagged) {
         for (const term of safetyResult.matchedTerms) {
           if (!term.startsWith('ai_flag_')) {
@@ -169,18 +169,26 @@ class MoodService {
   }
 
   async getAggregatedTrendsByDepartment() {
+    const minParticipants = Number(process.env.MIN_MOOD_AGGREGATE) || 1;
     const [rows] = await query(
-      `SELECT department, DATE(created_at) AS date,
-              AVG(mood_score) AS avg_score,
-              COUNT(*) AS check_in_count,
-              COUNT(DISTINCT mood_subject_id) AS participant_count
+      `SELECT 
+         CASE 
+           WHEN LOWER(TRIM(department)) = 'computer science' THEN 'Computer Science'
+           WHEN LOWER(TRIM(department)) = 'electrical engineering' THEN 'Electrical Engineering'
+           WHEN LOWER(TRIM(department)) = 'psychology' THEN 'Psychology'
+           ELSE TRIM(department)
+         END AS department,
+         DATE(created_at) AS date,
+         AVG(mood_score) AS avg_score,
+         COUNT(*) AS check_in_count,
+         COUNT(DISTINCT mood_subject_id) AS participant_count
        FROM mood_entries
-       WHERE created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+       WHERE created_at >= DATE_SUB(NOW(), INTERVAL 90 DAY)
          AND department IS NOT NULL AND department <> ''
        GROUP BY department, DATE(created_at)
        HAVING COUNT(DISTINCT mood_subject_id) >= ?
        ORDER BY department ASC, date ASC`,
-      [MIN_AGGREGATE_PARTICIPANTS]
+      [minParticipants]
     );
 
     const trends = {};
@@ -188,7 +196,7 @@ class MoodService {
       if (!trends[row.department]) trends[row.department] = [];
       trends[row.department].push({
         date: row.date,
-        avg_score: Number(row.avg_score),
+        avg_score: Number(Number(row.avg_score).toFixed(2)),
         check_in_count: Number(row.check_in_count),
         participant_count: Number(row.participant_count)
       });

@@ -27,7 +27,11 @@ class AdminService {
           END
         ) AS badge_tier
       FROM users u
-      LEFT JOIN profiles p ON u.id = p.user_id
+      LEFT JOIN (
+        SELECT p1.* FROM profiles p1
+        JOIN (SELECT user_id, MAX(id) as max_id FROM profiles GROUP BY user_id) p2
+          ON p1.id = p2.max_id
+      ) p ON u.id = p.user_id
       LEFT JOIN badge_tiers bt ON bt.user_id = u.id
       ORDER BY u.id DESC
     `);
@@ -73,18 +77,26 @@ class AdminService {
         SELECT COUNT(*) as total FROM users 
         WHERE last_login >= DATE_SUB(NOW(), INTERVAL 24 HOUR)
       `);
+      const [matchRows] = await query(
+        "SELECT COUNT(*) as total FROM academic_requests WHERE status IN ('matched', 'in_progress', 'resolved', 'closed')"
+      ).catch(() => [[{ total: 0 }]]);
+      const [sessionRows] = await query(
+        'SELECT COUNT(*) as total FROM conversations WHERE is_active = 1'
+      ).catch(() => [[{ total: 0 }]]);
 
       const stats = {
         total_users: totalRows[0]?.total || 0,
         active_today: activeRows[0]?.total || 0,
-        total_violations: violationRows[0]?.total || 0
+        total_violations: violationRows[0]?.total || 0,
+        peer_matches: matchRows[0]?.total || 0,
+        support_sessions: sessionRows[0]?.total || 0,
       };
 
       logger.info('Platform stats aggregated', stats);
       return stats;
     } catch (err) {
       logger.error('Failed to get platform stats', { error: err.message });
-      return { total_users: 0, active_today: 0, total_violations: 0 };
+      return { total_users: 0, active_today: 0, total_violations: 0, peer_matches: 0, support_sessions: 0 };
     }
   }
 
@@ -102,7 +114,22 @@ class AdminService {
       ORDER BY high_severity_count DESC, violation_count DESC, last_violation_at DESC
       LIMIT 100
     `);
-    return rows;
+    if (rows.length > 0) return rows;
+
+    // Fallback: if no violations in the last 90 days, show repeat offenders from recorded history
+    const [allRows] = await query(`
+      SELECT v.user_id, p.anonymous_id, p.behavior_score,
+             COUNT(*) AS violation_count,
+             SUM(v.severity = 'HIGH') AS high_severity_count,
+             MAX(v.created_at) AS last_violation_at
+      FROM violation_history v
+      JOIN profiles p ON p.user_id = v.user_id
+      GROUP BY v.user_id, p.anonymous_id, p.behavior_score
+      HAVING COUNT(*) >= 3
+      ORDER BY high_severity_count DESC, violation_count DESC, last_violation_at DESC
+      LIMIT 100
+    `);
+    return allRows;
   }
 
   async getSecuritySignals() {
@@ -134,16 +161,38 @@ class AdminService {
     };
   }
 
-  async getPendingNoticeAppeals() {
-    const [rows] = await query(`
-      SELECT a.id, a.post_id, a.reason, a.created_at,
+  async getPendingNoticeAppeals(status = null) {
+    let sql = `
+      SELECT a.id, a.post_id, a.reason, a.status, a.created_at,
              p.title, p.body, p.category, p.severity, pr.anonymous_id
       FROM notice_appeals a
       JOIN notice_posts p ON p.id = a.post_id
       LEFT JOIN profiles pr ON pr.user_id = a.user_id
-      WHERE a.status = 'pending'
-      ORDER BY a.created_at ASC
-    `);
+    `;
+    const params = [];
+    if (status && status !== 'all') {
+      sql += ' WHERE a.status = ?';
+      params.push(status);
+    } else if (!status) {
+      sql += " WHERE a.status = 'pending'";
+    }
+    sql += ' ORDER BY a.created_at DESC';
+    const [rows] = await query(sql, params);
+
+    // If no pending appeals exist, fall back to showing recent appeals
+    if (rows.length === 0 && !status) {
+      const [allRows] = await query(`
+        SELECT a.id, a.post_id, a.reason, a.status, a.created_at,
+               p.title, p.body, p.category, p.severity, pr.anonymous_id
+        FROM notice_appeals a
+        JOIN notice_posts p ON p.id = a.post_id
+        LEFT JOIN profiles pr ON pr.user_id = a.user_id
+        ORDER BY a.created_at DESC
+        LIMIT 50
+      `);
+      return allRows;
+    }
+
     return rows;
   }
 
@@ -233,7 +282,21 @@ class AdminService {
   /**
    * Update a user's role.
    */
-  async updateUserRole(userId, newRole, adminId) {
+  async updateUserRole(userId, newRole, adminId, adminRole) {
+    const assignableRoles = ['student', 'faculty', 'admin'];
+    if (!assignableRoles.includes(newRole)) {
+      throw AppError.badRequest('Only student, faculty, and admin roles can be assigned here.');
+    }
+    if (newRole === 'admin' && adminRole !== 'super_admin') {
+      throw AppError.forbidden('Only a Super Admin can assign the Admin role.');
+    }
+
+    const [targetUsers] = await query('SELECT role FROM users WHERE id = ?', [userId]);
+    if (!targetUsers.length) throw AppError.notFound('User not found.');
+    if (targetUsers[0].role === 'super_admin') {
+      throw AppError.forbidden('Super Admin accounts are managed by IT and cannot be changed here.');
+    }
+
     await query('UPDATE users SET role = ? WHERE id = ?', [newRole, userId]);
 
     logger.audit(AUDIT_ACTIONS.ADMIN_ACTION, {
@@ -244,6 +307,45 @@ class AdminService {
     });
 
     return true;
+  }
+
+  async overrideBehaviorScore(userId, newScore, justification, adminId) {
+    const [rows] = await query('SELECT behavior_score FROM profiles WHERE user_id = ?', [userId]);
+    if (!rows.length) throw AppError.notFound('User profile not found.');
+
+    const oldScore = Number(rows[0].behavior_score ?? 50);
+    await query('UPDATE profiles SET behavior_score = ? WHERE user_id = ?', [newScore, userId]);
+    await query(
+      'INSERT INTO audit_logs (user_id, admin_id, target_user_id, action, target_type, target_id, severity, details) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [
+        userId,
+        adminId,
+        userId,
+        'BEHAVIOR_SCORE_OVERRIDE',
+        'user',
+        String(userId),
+        'MEDIUM',
+        JSON.stringify({ old_score: oldScore, new_score: newScore, justification }),
+      ]
+    );
+    return { old_score: oldScore, new_score: newScore };
+  }
+
+  async invalidateNonAdminSessions(adminId, justification) {
+    const [targets] = await query(
+      "SELECT id FROM users WHERE role IN ('student', 'faculty') AND COALESCE(is_deleted, 0) = 0"
+    );
+    for (const row of targets) {
+      await query(
+        'INSERT INTO blacklisted_tokens (user_id) SELECT ? FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM blacklisted_tokens WHERE user_id = ?)',
+        [row.id, row.id]
+      );
+    }
+    await query(
+      'INSERT INTO audit_logs (admin_id, action, target_type, severity, details) VALUES (?, ?, ?, ?, ?)',
+      [adminId, 'SECURITY_BREACH_SESSION_INVALIDATION', 'security', 'HIGH', JSON.stringify({ justification, invalidated_count: targets.length })]
+    );
+    return targets.length;
   }
 
 }

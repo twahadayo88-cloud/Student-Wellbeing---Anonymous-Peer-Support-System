@@ -324,7 +324,7 @@ CREATE TABLE `migrations` (
 DROP TABLE IF EXISTS `moderation_queue`;
 CREATE TABLE `moderation_queue` (
   `id` int NOT NULL AUTO_INCREMENT,
-  `content_type` enum('post','message','upload','profile','academic_request','broadcast','complaint','resource','notice_post') COLLATE utf8mb4_unicode_ci NOT NULL,
+  `content_type` enum('post','message','upload','profile','academic_request','chat_request','broadcast','complaint','resource','notice_post') COLLATE utf8mb4_unicode_ci NOT NULL,
   `content_id` int DEFAULT NULL,
   `content_text` text COLLATE utf8mb4_unicode_ci,
   `user_id` int NOT NULL,
@@ -461,7 +461,7 @@ CREATE TABLE `notice_reactions` (
   `id` int NOT NULL AUTO_INCREMENT,
   `post_id` int NOT NULL,
   `user_id` int NOT NULL,
-  `reaction` enum('like','interested') NOT NULL,
+  `reaction` enum('helpful','interesting','important') NOT NULL,
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uniq_notice_reaction` (`post_id`,`user_id`),
@@ -758,7 +758,7 @@ CREATE TABLE `users` (
   `id` int NOT NULL AUTO_INCREMENT,
   `email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `password_hash` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `role` enum('student','faculty','counselor_admin','dept_admin','admin','super_admin') COLLATE utf8mb4_unicode_ci DEFAULT 'student',
+  `role` enum('student','faculty','admin','super_admin') COLLATE utf8mb4_unicode_ci DEFAULT 'student',
   `failed_attempts` int DEFAULT '0',
   `is_locked` tinyint(1) DEFAULT '0',
   `lock_until` datetime DEFAULT NULL,

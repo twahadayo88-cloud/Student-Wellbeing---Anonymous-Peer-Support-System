@@ -7,10 +7,10 @@ const RequestDetailModal = ({ isOpen, onClose, request, onOfferHelp, isHelper })
   if (!request) return null;
 
   const urgencyColors = {
-    low: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
-    medium: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
-    high: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400',
-    critical: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
+    low: 'bg-eucalyptus-100 text-eucalyptus-700 dark:bg-eucalyptus-900/30 dark:text-eucalyptus-300',
+    medium: 'bg-mist-100 text-mist-700 dark:bg-mist-900/30 dark:text-mist-300',
+    high: 'bg-eucalyptus-200 text-eucalyptus-800 dark:bg-eucalyptus-800/30 dark:text-eucalyptus-200',
+    critical: 'bg-soot-100 text-soot-700 dark:bg-soot-900/30 dark:text-soot-300'
   };
 
   const dicebearUrl = request?.anonymous_id
@@ -39,7 +39,7 @@ const RequestDetailModal = ({ isOpen, onClose, request, onOfferHelp, isHelper })
             {/* Header Banner with Brand Gradient */}
             <div
               className="relative overflow-hidden p-6 text-white"
-              style={{ background: 'linear-gradient(135deg, #ec4899, #ef4444, #f59e0b)' }}
+              style={{ background: 'linear-gradient(135deg, #6c7a89, #596674, #414c57)' }}
             >
               <div className="absolute top-4 right-4">
                 <button 
@@ -54,7 +54,7 @@ const RequestDetailModal = ({ isOpen, onClose, request, onOfferHelp, isHelper })
                   <Book className="w-6 h-6 text-white" />
                 </div>
                 <div>
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-white/80">
+                  <div className="text-xs font-bold uppercase tracking-wider text-white/80">
                     {request.subject}
                   </div>
                   <h2 className="text-xl sm:text-2xl font-extrabold line-clamp-1 tracking-tight">
@@ -75,7 +75,7 @@ const RequestDetailModal = ({ isOpen, onClose, request, onOfferHelp, isHelper })
                     )}
                   </div>
                   <div>
-                    <div className="text-[11px] text-slate-400 font-semibold uppercase tracking-wider">Requested by</div>
+                    <div className="text-xs text-slate-400 font-semibold uppercase tracking-wider">Requested by</div>
                     <div className="flex items-center space-x-2">
                       <span className="font-mono text-sm font-bold text-slate-900 dark:text-white">@{request.anonymous_id}</span>
                       {request.badge_tier && <BadgeDisplay tier={request.badge_tier} size="sm" showLabel={false} />}
@@ -83,7 +83,7 @@ const RequestDetailModal = ({ isOpen, onClose, request, onOfferHelp, isHelper })
                   </div>
                 </div>
                 <div className="text-right">
-                  <div className="text-[11px] text-slate-400 font-semibold uppercase tracking-wider mb-1">Status</div>
+                  <div className="text-xs text-slate-400 font-semibold uppercase tracking-wider mb-1">Status</div>
                   <div className="flex items-center justify-end text-xs font-bold uppercase tracking-wider text-pink-500">
                     <span className="w-2 h-2 rounded-full bg-pink-500 animate-pulse mr-1.5" />
                     {request.status.replace('_', ' ')}
@@ -109,7 +109,7 @@ const RequestDetailModal = ({ isOpen, onClose, request, onOfferHelp, isHelper })
                     <Clock className="w-3.5 h-3.5 mr-1.5 text-slate-400" />
                     Posted {new Date(request.created_at).toLocaleDateString()}
                   </div>
-                  <div className="flex items-center font-bold text-emerald-500">
+                  <div className="flex items-center font-bold text-eucalyptus-600">
                     <Shield className="w-3.5 h-3.5 mr-1" />
                     Verified Peer Request
                   </div>
@@ -135,8 +135,8 @@ const RequestDetailModal = ({ isOpen, onClose, request, onOfferHelp, isHelper })
                   </button>
                 )}
                 {!isHelper && (
-                  <div className="text-center p-3.5 bg-amber-500/10 rounded-xl border border-amber-500/20">
-                    <p className="text-xs text-amber-600 dark:text-amber-400 font-semibold">
+                  <div className="text-center p-3.5 bg-mist-500/10 rounded-xl border border-mist-500/20">
+                    <p className="text-xs text-mist-700 dark:text-mist-300 font-semibold">
                       Only registered helpers can offer help. Register as a helper on your dashboard!
                     </p>
                   </div>

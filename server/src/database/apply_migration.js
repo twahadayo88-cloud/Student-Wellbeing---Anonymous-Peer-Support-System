@@ -105,6 +105,25 @@ async function applyMigrations() {
     `);
 
     await connection.query(`
+      CREATE TABLE IF NOT EXISTS audit_logs (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NULL,
+        admin_id INT NULL,
+        target_user_id INT NULL,
+        action VARCHAR(120) NOT NULL,
+        target_type VARCHAR(60) NULL,
+        target_id VARCHAR(120) NULL,
+        severity ENUM('LOW','MEDIUM','HIGH') NOT NULL DEFAULT 'LOW',
+        details JSON NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
+        FOREIGN KEY (admin_id) REFERENCES users(id) ON DELETE SET NULL,
+        INDEX idx_audit_logs_created (created_at),
+        INDEX idx_audit_logs_action (action)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    `);
+
+    await connection.query(`
       CREATE TABLE IF NOT EXISTS moderation_rules (
         id INT AUTO_INCREMENT PRIMARY KEY,
         term VARCHAR(120) NOT NULL,
@@ -301,13 +320,17 @@ async function applyMigrations() {
         id INT AUTO_INCREMENT PRIMARY KEY,
         post_id INT NOT NULL,
         user_id INT NOT NULL,
-        reaction ENUM('like','interested') NOT NULL,
+        reaction ENUM('helpful','interesting','important') NOT NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (post_id) REFERENCES notice_posts(id) ON DELETE CASCADE,
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
         UNIQUE KEY uniq_notice_reaction (post_id, user_id)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
     `);
+
+    await connection.query("ALTER TABLE notice_reactions MODIFY COLUMN reaction ENUM('like','interested','helpful','interesting','important') NOT NULL");
+    await connection.query("UPDATE notice_reactions SET reaction = CASE reaction WHEN 'like' THEN 'helpful' WHEN 'interested' THEN 'interesting' ELSE reaction END");
+    await connection.query("ALTER TABLE notice_reactions MODIFY COLUMN reaction ENUM('helpful','interesting','important') NOT NULL");
 
     await connection.query(`
       CREATE TABLE IF NOT EXISTS notice_saves (
@@ -610,7 +633,7 @@ async function applyMigrations() {
       await connection.query('ALTER TABLE trust_score_history ADD COLUMN admin_id INT NULL AFTER user_id');
       try {
         await connection.query('ALTER TABLE trust_score_history ADD FOREIGN KEY (admin_id) REFERENCES users(id) ON DELETE SET NULL');
-      } catch(e) {}
+      } catch(e) { /* FK may already exist */ }
     }
 
     // ─── SCHEDULED TASKS PATCH ───
@@ -644,7 +667,7 @@ async function applyMigrations() {
     await connection.query('ALTER TABLE profiles MODIFY COLUMN behavior_score INT DEFAULT 50');
 
     // ─── PATCH: Expand moderation_queue content_type ENUM ───
-    await connection.query("ALTER TABLE moderation_queue MODIFY COLUMN content_type ENUM('post', 'message', 'upload', 'profile', 'academic_request', 'broadcast', 'complaint', 'resource', 'notice_post') NOT NULL");
+    await connection.query("ALTER TABLE moderation_queue MODIFY COLUMN content_type ENUM('post', 'message', 'upload', 'profile', 'academic_request', 'chat_request', 'broadcast', 'complaint', 'resource', 'notice_post') NOT NULL");
 
     // Final Health Check Message Exact Match
     console.log('\nHealth Check Passed.\n');

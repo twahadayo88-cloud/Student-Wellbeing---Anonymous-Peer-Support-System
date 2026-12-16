@@ -5,19 +5,19 @@ import { motion } from 'framer-motion';
 const BADGE_CONFIG = {
   platinum: {
     icon: Crown,
-    color: 'text-purple-400 dark:text-purple-300',
-    bg: 'bg-purple-500/10 dark:bg-purple-500/15',
-    border: 'border-purple-500/30 dark:border-purple-500/40',
-    shadow: 'shadow-purple-500/20',
+    color: 'text-mist-400 dark:text-mist-300',
+    bg: 'bg-mist-500/10 dark:bg-mist-500/15',
+    border: 'border-mist-500/30 dark:border-mist-500/40',
+    shadow: 'shadow-mist-500/20',
     label: 'Platinum Helper',
     description: 'Top 1% Elite contributor'
   },
   gold: {
     icon: Trophy,
-    color: 'text-amber-500 dark:text-amber-300',
-    bg: 'bg-amber-500/10 dark:bg-amber-500/15',
-    border: 'border-amber-500/30 dark:border-amber-500/40',
-    shadow: 'shadow-amber-500/20',
+    color: 'text-mist-600 dark:text-mist-300',
+    bg: 'bg-mist-500/10 dark:bg-mist-500/15',
+    border: 'border-mist-500/30 dark:border-mist-500/40',
+    shadow: 'shadow-mist-500/20',
     label: 'Gold Helper',
     description: 'Reliable & highly trusted'
   },
@@ -32,10 +32,10 @@ const BADGE_CONFIG = {
   },
   bronze: {
     icon: Medal,
-    color: 'text-orange-600 dark:text-orange-400',
-    bg: 'bg-orange-600/10 dark:bg-orange-600/15',
-    border: 'border-orange-600/30 dark:border-orange-600/40',
-    shadow: 'shadow-orange-500/10',
+    color: 'text-eucalyptus-700 dark:text-eucalyptus-300',
+    bg: 'bg-eucalyptus-500/10 dark:bg-eucalyptus-500/15',
+    border: 'border-eucalyptus-500/30 dark:border-eucalyptus-500/40',
+    shadow: 'shadow-eucalyptus-500/10',
     label: 'Bronze Member',
     description: 'New community helper'
   }
@@ -77,7 +77,7 @@ const BadgeDisplay = ({ tier = 'bronze', showLabel = true, size = 'md' }) => {
           <span className="w-1.5 h-1.5 rounded-full bg-pink-500"></span>
           {config.label}
         </p>
-        <p className="text-slate-400 text-[11px] leading-relaxed">{config.description}</p>
+        <p className="text-slate-400 text-xs leading-relaxed">{config.description}</p>
         <div className="absolute top-full left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-[#111118]"></div>
       </div>
     </motion.div>

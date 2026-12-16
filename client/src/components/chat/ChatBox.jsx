@@ -145,13 +145,20 @@ export default function ChatBox({ peer, onClose, initialMode = 'chat_only', isIn
   };
 
   const handleReport = async () => {
-    const reason = window.prompt("Reason for reporting this user:");
+    const reason = window.prompt("Reason for reporting this user (at least 10 characters):");
     if (!reason) return;
+    if (reason.trim().length < 10) {
+      setError('Please provide at least 10 characters describing the issue.');
+      setTimeout(() => setError(null), 4000);
+      return;
+    }
     try {
-      await api.post('/communication/report', { anonymous_id: peer.anonymous_id, reason });
-      setError('Report Submitted');
+      await api.post('/communication/report', { anonymous_id: peer.anonymous_id, reason: reason.trim() });
+      setError('Report submitted for faculty review.');
+      setTimeout(() => setError(null), 4000);
     } catch (err) {
-      setError('Failed to report user');
+      setError(err.response?.data?.message || 'Failed to report user');
+      setTimeout(() => setError(null), 4000);
     }
   };
 
@@ -202,12 +209,12 @@ export default function ChatBox({ peer, onClose, initialMode = 'chat_only', isIn
             <h3 className="text-slate-900 dark:text-white font-extrabold text-sm tracking-tight font-mono">
               {peer.anonymous_id}
             </h3>
-              <span className="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span>
+              <span className="w-2 h-2 rounded-full bg-eucalyptus-400 animate-pulse"></span>
             </div>
             {isTyping ? (
-              <p className="text-[11px] text-pink-500 dark:text-pink-400 font-bold tracking-wider animate-pulse">typing...</p>
+              <p className="text-xs text-pink-500 dark:text-pink-400 font-bold tracking-wider animate-pulse">typing...</p>
             ) : (
-              <p className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider truncate max-w-[220px]">
+              <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider truncate max-w-[220px]">
                 {[peer.department, peer.semester ? `Sem ${peer.semester}` : null].filter(Boolean).join(' · ') ||
                   initialMode.replace('_', ' ')}
               </p>
@@ -254,33 +261,33 @@ export default function ChatBox({ peer, onClose, initialMode = 'chat_only', isIn
       />
 
       {!isConnected && (
-        <div className="bg-amber-500 text-white text-[11px] text-center py-1 font-semibold flex flex-col">
+        <div className="bg-mist-500 text-white text-xs text-center py-1 font-semibold flex flex-col">
           <span>Connecting to secure channel...</span>
           {connError && <span className="opacity-80 font-normal">{connError}</span>}
         </div>
       )}
 
       {/* Messages */}
-      <div className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-4 space-y-4 bg-slate-50 dark:bg-[#0d0d14] transition-colors">
+      <div className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-4 space-y-4 bg-[#F2EFE2]/70 dark:bg-[#1D2324] transition-colors">
         {messages.map((msg, idx) => {
           const isMe = msg.direction === 'me' || msg.sender === user?.anonymous_id;
           return (
             <div key={idx} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
               <div
-                className={`max-w-[75%] rounded-2xl p-3.5 text-xs sm:text-sm leading-relaxed shadow-md ${
+                className={`max-w-[70%] rounded-2xl px-3.5 py-2 text-xs sm:text-sm leading-snug shadow-sm ${
                   isMe
-                    ? 'ml-auto text-right bg-gradient-to-r from-pink-500 via-rose-500 to-amber-500 text-white rounded-tr-none'
-                    : 'mr-auto text-left bg-slate-200 dark:bg-[#1c1c28] border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-gray-200 rounded-tl-none'
+                    ? 'ml-auto text-right bg-gradient-to-r from-[#697C70] to-[#4F6056] text-[#F2EFE2] rounded-tr-none'
+                    : 'mr-auto text-left bg-slate-200 dark:bg-[#2D3536] border border-[#98AA9D]/30 text-[#2D3536] dark:text-[#F2EFE2] rounded-tl-none'
                 }`}
               >
                 {msg.message || msg.text}
-                <div className={`text-[10px] mt-1.5 flex items-center justify-end gap-1 ${isMe ? 'text-pink-100' : 'text-slate-500'}`}>
+                <div className={`text-[11px] mt-1 flex items-center justify-end gap-1 ${isMe ? 'text-[#F2EFE2]/80' : 'text-[#697C70] dark:text-[#B3C9D6]'}`}>
                   {msg.timestamp && (
                     <span>{new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                   )}
                   {isMe && (
                     msg.seen_at
-                      ? <CheckCheck className="w-3.5 h-3.5 text-sky-200" />
+                      ? <CheckCheck className="w-3.5 h-3.5 text-mist-200" />
                       : <Check className="w-3.5 h-3.5 text-pink-200/70" />
                   )}
                 </div>
@@ -292,8 +299,8 @@ export default function ChatBox({ peer, onClose, initialMode = 'chat_only', isIn
           <div className="flex justify-start">
              <div className="bg-slate-200 dark:bg-[#1c1c28] border border-slate-300 dark:border-slate-800/80 text-pink-500 rounded-2xl rounded-tl-none px-4 py-2.5 text-sm shadow-sm flex items-center space-x-1.5">
                 <span className="w-2 h-2 rounded-full bg-pink-500 animate-bounce inline-block"></span>
-                <span className="w-2 h-2 rounded-full bg-red-500 animate-bounce inline-block" style={{ animationDelay: '0.2s' }}></span>
-                <span className="w-2 h-2 rounded-full bg-amber-500 animate-bounce inline-block" style={{ animationDelay: '0.4s' }}></span>
+                <span className="w-2 h-2 rounded-full bg-soot-500 animate-bounce inline-block" style={{ animationDelay: '0.2s' }}></span>
+                <span className="w-2 h-2 rounded-full bg-mist-500 animate-bounce inline-block" style={{ animationDelay: '0.4s' }}></span>
              </div>
           </div>
         )}
@@ -307,7 +314,7 @@ export default function ChatBox({ peer, onClose, initialMode = 'chat_only', isIn
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            className="bg-red-500/90 text-white text-xs px-4 py-2 text-center font-medium backdrop-blur-md"
+            className="bg-soot-500/90 text-white text-xs px-4 py-2 text-center font-medium backdrop-blur-md"
           >
             {error}
           </motion.div>
@@ -321,12 +328,12 @@ export default function ChatBox({ peer, onClose, initialMode = 'chat_only', isIn
           value={input}
           onChange={handleInputChange}
           placeholder={`Message ${peer.anonymous_id}...`}
-          className="flex-1 min-w-0 bg-white dark:bg-[#09090e] border border-slate-300 dark:border-slate-800 text-xs px-4 py-3 rounded-xl text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-pink-500 transition-colors"
+          className="flex-1 min-w-0 bg-white dark:bg-[#1D2324] border border-[#98AA9D]/30 text-xs px-3.5 py-2.5 rounded-xl text-[#2D3536] dark:text-[#F2EFE2] placeholder:text-[#697C70]/70 focus:outline-none focus:border-[#697C70] transition-colors"
         />
         <button
           type="submit"
           disabled={!input.trim() || !hasConversation}
-          className="px-5 py-3 bg-gradient-to-r from-pink-500 to-purple-600 rounded-xl text-xs font-bold text-white hover:opacity-90 transition-opacity flex-shrink-0 disabled:opacity-40 disabled:cursor-not-allowed shadow-md shadow-pink-500/20"
+          className="px-4 py-2.5 bg-gradient-to-r from-[#697C70] to-[#4F6056] rounded-xl text-xs font-bold text-[#F2EFE2] hover:opacity-90 transition-opacity flex-shrink-0 disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
         >
           Send
         </button>

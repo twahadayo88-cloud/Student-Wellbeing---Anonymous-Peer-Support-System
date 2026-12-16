@@ -19,8 +19,8 @@ const features = [
     ),
     title: 'Anonymous First',
     desc: 'Connect with a pseudonymous profile so your real name is not shown to other students.',
-    accent: 'from-pink-500 to-rose-500',
-    glow: 'rgba(236,72,153,0.2)',
+    accent: 'from-primary-500 to-primary-700',
+    glow: 'rgba(108,122,137,0.2)',
   },
   {
     icon: (
@@ -30,8 +30,8 @@ const features = [
     ),
     title: 'Privacy by Design',
     desc: 'Identity-reveal requests are restricted to administrators and require a second approval.',
-    accent: 'from-red-500 to-orange-500',
-    glow: 'rgba(239,68,68,0.2)',
+    accent: 'from-primary-500 to-primary-700',
+    glow: 'rgba(89,102,116,0.2)',
   },
   {
     icon: (
@@ -41,8 +41,8 @@ const features = [
     ),
     title: 'AI Moderation',
     desc: 'Smart content filtering keeps the community safe, supportive, and empowering.',
-    accent: 'from-amber-500 to-yellow-400',
-    glow: 'rgba(245,158,11,0.2)',
+    accent: 'from-primary-500 to-primary-700',
+    glow: 'rgba(65,76,87,0.2)',
   },
   {
     icon: (
@@ -52,8 +52,8 @@ const features = [
     ),
     title: 'Trust-Based Matching',
     desc: 'Smart peer matching based on subject alignment and verified trust scores.',
-    accent: 'from-violet-500 to-purple-500',
-    glow: 'rgba(168,85,247,0.2)',
+    accent: 'from-primary-500 to-primary-700',
+    glow: 'rgba(65,76,87,0.2)',
   },
   {
     icon: (
@@ -63,7 +63,7 @@ const features = [
     ),
     title: 'Academic Support',
     desc: 'Raise help requests, get peer tutoring, and access curated resources anonymously.',
-    accent: 'from-emerald-500 to-teal-500',
+    accent: 'from-eucalyptus-500 to-mist-500',
     glow: 'rgba(16,185,129,0.2)',
   },
   {
@@ -74,7 +74,7 @@ const features = [
     ),
     title: 'Wellbeing Tracker',
     desc: 'Daily mood check-ins and wellbeing insights to help you stay mentally balanced.',
-    accent: 'from-rose-500 to-pink-500',
+    accent: 'from-soot-600 to-eucalyptus-500',
     glow: 'rgba(244,63,94,0.2)',
   },
 ];
@@ -121,7 +121,7 @@ export default function Landing() {
           <div className="orb orb-purple w-[300px] h-[300px] bottom-0 right-1/4 opacity-25" style={{ animationDelay: '4s' }} />
           <div className="absolute inset-0 opacity-[0.035]"
             style={{
-              backgroundImage: 'linear-gradient(rgba(236,72,153,1) 1px, transparent 1px), linear-gradient(90deg, rgba(236,72,153,1) 1px, transparent 1px)',
+              backgroundImage: 'linear-gradient(rgba(108,122,137,1) 1px, transparent 1px), linear-gradient(90deg, rgba(108,122,137,1) 1px, transparent 1px)',
               backgroundSize: '64px 64px',
             }} />
         </div>
@@ -131,11 +131,11 @@ export default function Landing() {
           <motion.div {...fadeUp(0)} className="mb-8">
             <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest"
               style={{
-                background: 'rgba(236,72,153,0.1)',
-                border: '1px solid rgba(236,72,153,0.25)',
-                color: '#ec4899',
+                background: 'rgba(108,122,137,0.1)',
+                border: '1px solid rgba(108,122,137,0.25)',
+                color: '#6c7a89',
               }}>
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="w-1.5 h-1.5 rounded-full bg-eucalyptus-400 animate-pulse" />
               Anonymous & Secure Platform
             </span>
           </motion.div>
@@ -191,7 +191,7 @@ export default function Landing() {
             transition={{ duration: 0.5 }}
             className="mx-auto mb-12 max-w-2xl text-center"
           >
-            <span className="mb-3 inline-flex rounded-full border border-purple-200 bg-purple-50 px-3 py-1 text-xs font-bold uppercase tracking-wider text-purple-700 dark:border-purple-500/20 dark:bg-purple-500/10 dark:text-purple-300">
+            <span className="mb-3 inline-flex rounded-full border border-mist-300 bg-mist-100 px-3 py-1 text-xs font-bold uppercase tracking-wider text-mist-700 dark:border-mist-500/20 dark:bg-mist-500/10 dark:text-mist-300">
               A simple way to connect
             </span>
             <h2 className="text-3xl font-black tracking-tight text-slate-900 dark:text-white sm:text-4xl">
@@ -209,21 +209,21 @@ export default function Landing() {
                 icon: <UserRound className="h-5 w-5" />,
                 title: 'Create your private profile',
                 description: 'Join with a pseudonymous profile and share only what you are comfortable sharing.',
-                color: 'from-pink-500 to-rose-500',
+                color: 'from-eucalyptus-500 to-soot-600',
               },
               {
                 number: '02',
                 icon: <Compass className="h-5 w-5" />,
                 title: 'Find the right support',
                 description: 'Explore peer matches, academic requests, and shared learning resources.',
-                color: 'from-violet-500 to-purple-500',
+                color: 'from-mist-500 to-soot-600',
               },
               {
                 number: '03',
                 icon: <MessageSquare className="h-5 w-5" />,
                 title: 'Connect at your pace',
                 description: 'Send a chat request, exchange support, and check in with your wellbeing.',
-                color: 'from-amber-500 to-orange-500',
+                color: 'from-mist-500 to-eucalyptus-500',
               },
             ].map((step, index) => (
               <motion.article
@@ -264,7 +264,7 @@ export default function Landing() {
       {/* ─── Platform Features ─── */}
       <section className="relative overflow-hidden bg-slate-50 px-4 py-20 dark:bg-[#09090e] sm:px-6 lg:px-8">
         <div className="pointer-events-none absolute -left-40 top-0 h-96 w-96 rounded-full bg-pink-500/10 blur-3xl" />
-        <div className="pointer-events-none absolute -right-40 bottom-0 h-96 w-96 rounded-full bg-purple-500/10 blur-3xl" />
+        <div className="pointer-events-none absolute -right-40 bottom-0 h-96 w-96 rounded-full bg-mist-500/10 blur-3xl" />
         <div className="relative mx-auto max-w-6xl">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -325,7 +325,7 @@ export default function Landing() {
         >
           <source src="/landing.mp4" type="video/mp4" />
         </video>
-        <div className="absolute inset-0 bg-gradient-to-br from-white/60 via-slate-100/55 to-pink-100/60 dark:from-slate-950/45 dark:via-slate-950/50 dark:to-purple-950/55" />
+        <div className="absolute inset-0 bg-gradient-to-br from-white/60 via-slate-100/55 to-mist-100/60 dark:from-slate-950/45 dark:via-slate-950/50 dark:to-soot-950/55" />
 
         <div className="relative z-10 max-w-3xl mx-auto text-center">
           <motion.div
@@ -336,7 +336,7 @@ export default function Landing() {
           >
             <div className="glass-card rounded-3xl border border-white/70 bg-white/90 p-8 shadow-2xl dark:border-white/10 dark:bg-[#111118]/90 sm:p-14">
               <div className="w-14 h-14 rounded-2xl mx-auto mb-6 flex items-center justify-center text-white shadow-brand"
-                style={{ background: 'linear-gradient(135deg, #ec4899, #ef4444, #f59e0b)' }}>
+                style={{ background: 'linear-gradient(135deg, #6c7a89, #596674, #414c57)' }}>
                 <HeartHandshake className="w-7 h-7" aria-hidden="true" />
               </div>
               <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white mb-4">

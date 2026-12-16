@@ -10,7 +10,8 @@ const env = require('../config/env.config');
 
 /**
  * General API rate limiter.
- * Default: 100 requests per 15 minutes per IP.
+ * Default: 1,000 requests per 15 minutes per IP in development,
+ * and 100 requests per 15 minutes per IP in production.
  */
 const apiLimiter = rateLimit({
   windowMs: env.rateLimit.windowMs,

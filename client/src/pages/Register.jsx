@@ -59,7 +59,8 @@ export default function Register() {
         setTimeout(() => navigate('/login'), 2000);
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Registration failed. Please try again.');
+      const firstError = err.response?.data?.errors?.[0];
+      setError(firstError || err.response?.data?.message || 'Registration failed. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -84,7 +85,7 @@ export default function Register() {
         >
           <source src="/signin_and_login.mp4" type="video/mp4" />
         </video>
-        <div className="absolute inset-0 bg-gradient-to-br from-slate-950/30 via-slate-950/25 to-purple-950/35" />
+        <div className="absolute inset-0 bg-gradient-to-br from-slate-950/30 via-slate-950/25 to-soot-950/35" />
         {/* Decorative Orbs */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
           <div className="orb orb-pink -top-20 -left-20" />
@@ -102,14 +103,14 @@ export default function Register() {
             <div className="text-center mb-8">
               <div
                 className="w-14 h-14 rounded-2xl flex items-center justify-center text-white font-extrabold text-xl mx-auto mb-4 shadow-lg shadow-pink-500/30"
-                style={{ background: 'linear-gradient(135deg, #ec4899, #ef4444, #f59e0b)' }}
+                style={{ background: 'linear-gradient(135deg, #6c7a89, #596674, #414c57)' }}
               >
                 PB
               </div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
                 Create Account
               </h1>
-              <p className="text-slate-500 dark:text-slate-400 text-sm mt-1.5 font-medium">
+              <p className="text-slate-300 text-sm mt-1.5 font-medium">
                 Join <span className="brand-text font-bold">PeerBridge</span> — your identity stays anonymous
               </p>
             </div>
@@ -118,7 +119,7 @@ export default function Register() {
               <motion.div
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className="mb-5 p-3.5 bg-red-500/10 dark:bg-red-500/15 text-red-600 dark:text-red-400 rounded-xl text-xs border border-red-500/30 font-medium"
+                className="mb-5 p-3.5 bg-soot-500/15 text-soot-300 rounded-xl text-xs border border-soot-400/40 font-medium"
               >
                 {error}
               </motion.div>
@@ -128,7 +129,7 @@ export default function Register() {
               <motion.div
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className="mb-5 p-3.5 bg-emerald-500/10 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 rounded-xl text-xs border border-emerald-500/30 font-medium"
+                className="mb-5 p-3.5 bg-eucalyptus-500/15 text-eucalyptus-300 rounded-xl text-xs border border-eucalyptus-400/40 font-medium"
               >
                 Registration successful! Redirecting to sign in...
               </motion.div>
@@ -136,7 +137,7 @@ export default function Register() {
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label htmlFor="register-email" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                <label htmlFor="register-email" className="block text-xs font-semibold text-slate-200 uppercase tracking-wider mb-1.5">
                   University Email
                 </label>
                 <input
@@ -149,13 +150,13 @@ export default function Register() {
                   className="input-field"
                   placeholder="name@university.edu"
                 />
-                <p className="mt-1.5 text-[11px] text-slate-400 dark:text-slate-500 font-mono">
+                <p className="mt-1.5 text-xs text-white font-mono">
                   * Official university domains only
                 </p>
               </div>
 
               <div>
-                <label htmlFor="register-password" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                <label htmlFor="register-password" className="block text-xs font-semibold text-slate-200 uppercase tracking-wider mb-1.5">
                   Password
                 </label>
                 <div className="relative">
@@ -174,18 +175,18 @@ export default function Register() {
                     onClick={() => setShowPassword((visible) => !visible)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                     aria-pressed={showPassword}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition-colors"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                   </button>
                 </div>
-                <p className="mt-1 text-[10px] text-slate-400 dark:text-slate-500 leading-tight">
+                <p className="mt-1 text-xs text-white leading-tight">
                   8+ chars with uppercase, lowercase, number & symbol
                 </p>
               </div>
 
               <div>
-                <label htmlFor="register-confirm" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                <label htmlFor="register-confirm" className="block text-xs font-semibold text-slate-200 uppercase tracking-wider mb-1.5">
                   Confirm Password
                 </label>
                 <div className="relative">
@@ -204,7 +205,7 @@ export default function Register() {
                     onClick={() => setShowConfirmPassword((visible) => !visible)}
                     aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
                     aria-pressed={showConfirmPassword}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition-colors"
                   >
                     {showConfirmPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                   </button>
@@ -215,7 +216,8 @@ export default function Register() {
                 <button
                   type="submit"
                   id="register-submit"
-                  className="btn-primary w-full py-3 text-sm font-bold tracking-wide"
+                  className="btn-primary w-full py-3 text-sm font-bold tracking-wide drop-shadow-sm"
+                  style={{ background: 'linear-gradient(135deg, #7c8b99, #5d6b78, #414c57)' }}
                   disabled={isLoading || success}
                 >
                   {isLoading ? 'Creating account...' : 'Create Account'}
@@ -223,9 +225,9 @@ export default function Register() {
               </div>
             </form>
 
-            <p className="text-center text-xs text-slate-500 dark:text-slate-400 mt-6 font-medium">
+            <p className="text-center text-xs text-slate-300 mt-6 font-medium">
               Already have an account?{' '}
-              <Link to="/login" className="text-pink-600 dark:text-pink-400 font-semibold hover:underline">
+              <Link to="/login" className="text-pink-300 font-semibold hover:underline hover:text-pink-200">
                 Sign in
               </Link>
             </p>

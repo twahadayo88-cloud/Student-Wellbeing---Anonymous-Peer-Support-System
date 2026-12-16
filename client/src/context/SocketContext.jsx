@@ -7,7 +7,6 @@ const SocketContext = createContext();
 export function SocketProvider({ children }) {
   const { user, token } = useAuth();
   const [socket, setSocket] = useState(null);
-  const [onlineUsers, setOnlineUsers] = useState([]);
   const [isConnected, setIsConnected] = useState(false);
   const [connError, setConnError] = useState(null);
   const [suspensionBanner, setSuspensionBanner] = useState(null);
@@ -67,7 +66,7 @@ export function SocketProvider({ children }) {
   }, [token]);
 
   return (
-    <SocketContext.Provider value={{ socket, isConnected, connError, onlineUsers }}>
+    <SocketContext.Provider value={{ socket, isConnected, connError }}>
       {/* Suspension Banner — shown before logout redirect */}
       {suspensionBanner && (
         <div style={{

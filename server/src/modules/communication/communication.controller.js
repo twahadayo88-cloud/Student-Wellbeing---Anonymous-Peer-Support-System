@@ -4,6 +4,8 @@ const AppError = require('../../utils/AppError');
 const logger = require('../../utils/logger');
 const communicationService = require('./communication.service');
 const profileService = require('../profile/profile.service');
+const complaintService = require('../complaint/complaint.service');
+const contentSafety = require('../../services/contentSafety.service');
 
 const getConversations = asyncHandler(async (req, res) => {
   const userId = req.user.user_id;
@@ -39,6 +41,7 @@ const blockUser = asyncHandler(async (req, res) => {
 
   const peerUserId = await communicationService.getUserIdByAnonymousId(anonymous_id);
   if (!peerUserId) throw AppError.notFound('User not found');
+  if (Number(peerUserId) === Number(userId)) throw AppError.badRequest('You cannot block yourself');
 
   await communicationService.blockUser(userId, peerUserId);
   logger.audit(AUDIT_ACTIONS.ADMIN_ACTION, { action: 'USER_BLOCKED', blocker: userId, blocked: peerUserId });
@@ -47,17 +50,57 @@ const blockUser = asyncHandler(async (req, res) => {
 });
 
 const reportUser = asyncHandler(async (req, res) => {
+  if (req.user.role !== 'student') {
+    throw AppError.forbidden('Only students can file peer complaints.');
+  }
   const userId = req.user.user_id;
-  const { anonymous_id, reason } = req.body;
-  if (!anonymous_id || !reason) throw AppError.badRequest('Peer anonymous ID and reason are required');
+  const { anonymous_id, reason, category, evidence_ref } = req.body;
+  const trimmedReason = typeof reason === 'string' ? reason.trim() : '';
+  if (!anonymous_id || !trimmedReason) throw AppError.badRequest('Peer anonymous ID and reason are required');
+  if (trimmedReason.length < 10 || trimmedReason.length > 1000) {
+    throw AppError.badRequest('Report reason must be between 10 and 1000 characters.');
+  }
 
   const peerUserId = await communicationService.getUserIdByAnonymousId(anonymous_id);
   if (!peerUserId) throw AppError.notFound('User not found');
+  if (peerUserId === userId) throw AppError.badRequest('You cannot report yourself.');
 
-  await communicationService.reportUser(userId, peerUserId, reason);
-  logger.audit(AUDIT_ACTIONS.MESSAGE_FLAGGED, { action: 'USER_REPORTED', reporter: userId, reported: peerUserId, reason });
+  const peerRole = await communicationService.getUserRoleById(peerUserId);
+  if (peerRole !== 'student') {
+    throw AppError.notFound('Reported student not found.');
+  }
 
-  res.status(HTTP_STATUS.CREATED).json({ success: true, message: 'Report submitted successfully' });
+  const resolvedCategory = complaintService.COMPLAINT_CATEGORIES.includes(category) ? category : 'other';
+  const evidenceRef = typeof evidence_ref === 'string' && evidence_ref.trim()
+    ? evidence_ref.trim().slice(0, 255)
+    : `chat:${anonymous_id}`;
+
+  const safetyResult = await contentSafety.analyzeContent(trimmedReason);
+  const complaintId = await complaintService.createComplaint(
+    userId,
+    peerUserId,
+    resolvedCategory,
+    trimmedReason,
+    evidenceRef,
+    {
+      isFlagged: Boolean(safetyResult.isFlagged),
+      priority: safetyResult.severity === 'high' ? 'high' : 'normal',
+      severity: safetyResult.severity,
+      matchedTerms: safetyResult.matchedTerms,
+    }
+  );
+  logger.audit(AUDIT_ACTIONS.MESSAGE_FLAGGED, {
+    action: 'USER_REPORTED',
+    reporter: userId,
+    reported: peerUserId,
+    complaint_id: complaintId,
+  });
+
+  res.status(HTTP_STATUS.CREATED).json({
+    success: true,
+    message: 'Report submitted successfully',
+    data: { complaint_id: complaintId },
+  });
 });
 
 /**
@@ -72,13 +115,6 @@ const sendMessage = asyncHandler(async (req, res) => {
   res.status(HTTP_STATUS.BAD_REQUEST).json({
     success: false,
     message: 'Please transmit real-time messages via the dedicated Socket.io `send_message` event.',
-  });
-});
-
-const flagMessage = asyncHandler(async (req, res) => {
-  res.status(HTTP_STATUS.OK).json({
-    success: true,
-    message: 'Manual flagging supported in real-time Socket connection.',
   });
 });
 
@@ -102,7 +138,6 @@ module.exports = {
   getConversations, 
   getMessages, 
   sendMessage, 
-  flagMessage, 
   blockUser, 
   reportUser,
   getBroadcasts

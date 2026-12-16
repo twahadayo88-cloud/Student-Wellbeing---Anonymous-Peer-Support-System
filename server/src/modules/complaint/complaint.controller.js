@@ -6,16 +6,27 @@ const complaintService = require('./complaint.service');
 const communicationService = require('../communication/communication.service');
 const contentSafety = require('../../services/contentSafety.service');
 
+function parsePositiveId(value, label = 'ID') {
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < 1) {
+    throw AppError.badRequest(`Invalid ${label}.`);
+  }
+  return parsed;
+}
+
 /**
  * POST /api/complaints
- * Student submits a complaint against another student.
+ * Student submits a complaint against another student or content.
  */
 const submitComplaint = asyncHandler(async (req, res) => {
   const reporterId = req.user.user_id;
-  const anonymousId = typeof req.body.anonymous_id === 'string' ? req.body.anonymous_id.trim() : '';
+  const rawAnon = req.body.anonymous_id ?? req.body.reported_against_anonymous_id;
+  const anonymousId = typeof rawAnon === 'string' ? rawAnon.trim() : '';
   const category = req.body.category;
-  const reason = typeof req.body.reason === 'string' ? req.body.reason.trim() : '';
-  const evidenceRef = typeof req.body.evidence_ref === 'string' ? req.body.evidence_ref.trim() : '';
+  const rawReason = req.body.reason ?? req.body.description;
+  const reason = typeof rawReason === 'string' ? rawReason.trim() : '';
+  const rawEvidence = req.body.evidence_ref ?? req.body.evidence_refs;
+  const evidenceRef = typeof rawEvidence === 'string' ? rawEvidence.trim() : '';
 
   if (!category || !reason || (!anonymousId && !evidenceRef)) {
     throw AppError.badRequest('Category, description, and either a peer ID or evidence reference are required.');
@@ -26,7 +37,7 @@ const submitComplaint = asyncHandler(async (req, res) => {
     );
   }
   if (reason.length < 10 || reason.length > 1000) {
-    throw AppError.badRequest('Reason must be at least 10 characters.');
+    throw AppError.badRequest('Description must be between 10 and 1000 characters.');
   }
   if (evidenceRef.length > 255) {
     throw AppError.badRequest('Evidence reference must be 255 characters or fewer.');
@@ -41,12 +52,23 @@ const submitComplaint = asyncHandler(async (req, res) => {
     if (reportedId === reporterId) throw AppError.badRequest('You cannot report yourself.');
   }
 
-  // Abuse-detection on complaint text — raises priority only, never auto-escalates
-  const safetyResult = await contentSafety.analyzeContent(reason);
-  const isFlagged = safetyResult.isFlagged;
+  // Abuse-detection on complaint text — high severity raises priority in faculty queue, never auto-escalates
+  const safetyResult = await contentSafety.analyzeContent(reason, { useAi: true });
+  const isFlagged = Boolean(safetyResult.isFlagged);
+  const priority = safetyResult.severity === 'high' ? 'high' : 'normal';
 
   const complaintId = await complaintService.createComplaint(
-    reporterId, reportedId, category, reason, evidenceRef || null, isFlagged
+    reporterId,
+    reportedId,
+    category,
+    reason,
+    evidenceRef || null,
+    {
+      isFlagged,
+      priority,
+      severity: safetyResult.severity,
+      matchedTerms: safetyResult.matchedTerms,
+    }
   );
 
   logger.audit(AUDIT_ACTIONS.MESSAGE_FLAGGED, {
@@ -54,12 +76,13 @@ const submitComplaint = asyncHandler(async (req, res) => {
     reporter: req.user.anonymous_id,
     category,
     is_flagged: isFlagged,
+    priority,
   });
 
   return res.status(201).json({
     success: true,
     message: 'Complaint submitted. It will be reviewed by the appropriate team.',
-    data: { complaint_id: complaintId, is_flagged: isFlagged },
+    data: { complaint_id: complaintId, is_flagged: isFlagged, priority },
   });
 });
 
@@ -83,9 +106,10 @@ const getFacultyMine = asyncHandler(async (req, res) => {
 
 /** Faculty acts only on their own Level-1 assignment. */
 const reviewLevelOne = asyncHandler(async (req, res) => {
+  const complaintId = parsePositiveId(req.params.id, 'complaint ID');
   const { action, note } = req.body;
   await complaintService.reviewLevelOneComplaint(
-    Number(req.params.id), req.user.user_id, action, note
+    complaintId, req.user.user_id, action, note
   );
   const pastTense = { resolve: 'resolved', reject: 'rejected', escalate: 'escalated' }[action];
   return res.status(200).json({ success: true, message: `Complaint ${pastTense}.` });
@@ -105,12 +129,13 @@ const getEscalated = asyncHandler(async (req, res) => {
  * Admin/Super Admin resolves or dismisses a Level-2 complaint.
  */
 const resolveComplaint = asyncHandler(async (req, res) => {
+  const complaintId = parsePositiveId(req.params.id, 'complaint ID');
   const { action, note } = req.body;
   if (!['resolve', 'reject'].includes(action)) {
     throw AppError.badRequest("action must be 'resolve' or 'reject'.");
   }
   await complaintService.resolveComplaint(
-    Number(req.params.id), req.user.user_id, { action, note }
+    complaintId, req.user.user_id, { action, note }
   );
   const pastTense = action === 'reject' ? 'rejected' : 'resolved';
   return res.status(200).json({ success: true, message: `Complaint ${pastTense}.` });
@@ -121,7 +146,24 @@ const resolveComplaint = asyncHandler(async (req, res) => {
  * Admin/Super Admin only — full append-only audit trail for a complaint.
  */
 const getAuditTrail = asyncHandler(async (req, res) => {
-  const rows = await complaintService.getComplaintAuditTrail(Number(req.params.id));
+  const complaintId = parsePositiveId(req.params.id, 'complaint ID');
+  const rows = await complaintService.getComplaintAuditTrail(complaintId);
+  return res.status(200).json({ success: true, data: rows });
+});
+
+/**
+ * GET /api/complaints/admin/history
+ * Admin/Super Admin only — permanent queryable complaint_history log across all cases.
+ */
+const getPermanentHistory = asyncHandler(async (req, res) => {
+  const rawComplaintId = req.query.complaint_id;
+  const complaintId = rawComplaintId ? parsePositiveId(rawComplaintId, 'complaint ID') : null;
+  const action = typeof req.query.action === 'string' && req.query.action.trim()
+    ? req.query.action.trim()
+    : null;
+  const limit = req.query.limit ? Number(req.query.limit) : 100;
+  const offset = req.query.offset ? Number(req.query.offset) : 0;
+  const rows = await complaintService.getAllComplaintHistory({ complaintId, action, limit, offset });
   return res.status(200).json({ success: true, data: rows });
 });
 
@@ -135,9 +177,10 @@ const getPendingReveals = asyncHandler(async (req, res) => {
  * Admin/Super Admin initiates identity-reveal. Requires justification.
  */
 const requestReveal = asyncHandler(async (req, res) => {
+  const complaintId = parsePositiveId(req.params.id, 'complaint ID');
   const { justification } = req.body;
   const result = await complaintService.requestIdentityReveal(
-    Number(req.params.id), req.user.user_id, justification
+    complaintId, req.user.user_id, justification
   );
   return res.status(201).json({
     success: true,
@@ -151,8 +194,9 @@ const requestReveal = asyncHandler(async (req, res) => {
  * A second Admin/Super Admin approves the reveal. Returns real identity.
  */
 const approveReveal = asyncHandler(async (req, res) => {
+  const recordId = parsePositiveId(req.params.recordId, 'reveal record ID');
   const identity = await complaintService.approveIdentityReveal(
-    Number(req.params.recordId), req.user.user_id
+    recordId, req.user.user_id
   );
   return res.status(200).json({
     success: true,
@@ -169,6 +213,7 @@ module.exports = {
   getEscalated,
   resolveComplaint,
   getAuditTrail,
+  getPermanentHistory,
   getPendingReveals,
   requestReveal,
   approveReveal,

@@ -82,6 +82,7 @@ app.use('/api/notices', noticeRoutes);
 app.use('/api/mood', require('./modules/mood/mood.routes'));
 app.use('/api/trust', require('./modules/trust/trust.routes'));
 app.use('/api/complaints', require('./modules/complaint/complaint.routes'));
+app.use('/api/notifications', require('./modules/notifications/notifications.routes'));
 logger.info('✓ Academic routes registered');
 logger.info('✓ Resource routes registered');
 logger.info('✓ Notice routes registered');

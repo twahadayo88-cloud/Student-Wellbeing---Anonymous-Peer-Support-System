@@ -50,7 +50,7 @@ export default function ChatRequestModal({ isOpen, onClose, peer, onSuccess }) {
         className="w-full max-w-md glass-card-brand rounded-2xl shadow-2xl overflow-hidden p-6 sm:p-7 relative border border-white/10"
       >
         <div className="flex items-center gap-3 mb-4">
-          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-pink-500/20 to-amber-500/20 border border-pink-500/30 flex items-center justify-center overflow-hidden shrink-0">
+          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-eucalyptus-500/20 to-mist-500/20 border border-eucalyptus-500/30 flex items-center justify-center overflow-hidden shrink-0">
             {dicebearUrl ? (
               <img src={dicebearUrl} alt={targetId} className="w-full h-full object-cover" />
             ) : (
@@ -88,7 +88,7 @@ export default function ChatRequestModal({ isOpen, onClose, peer, onSuccess }) {
           </div>
 
           {error && (
-            <p className="text-red-500 text-xs p-2.5 rounded-lg bg-red-500/10 border border-red-500/20 font-medium">
+            <p className="text-soot-600 text-xs p-2.5 rounded-lg bg-soot-500/10 border border-soot-500/20 font-medium">
               {error}
             </p>
           )}

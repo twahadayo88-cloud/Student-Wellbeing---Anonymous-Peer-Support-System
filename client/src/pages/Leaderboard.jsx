@@ -49,16 +49,16 @@ const Leaderboard = () => {
   );
 
   const getRankIcon = (rank) => {
-    if (rank === 1) return <Medal className="text-amber-400 drop-shadow" size={22} />;
+    if (rank === 1) return <Medal className="text-mist-600 drop-shadow" size={22} />;
     if (rank === 2) return <Medal className="text-slate-300 drop-shadow" size={22} />;
-    if (rank === 3) return <Medal className="text-orange-400 drop-shadow" size={22} />;
+    if (rank === 3) return <Medal className="text-eucalyptus-500 drop-shadow" size={22} />;
     return <span className="text-surface-500 font-bold text-sm">#{rank}</span>;
   };
 
   const getRankBg = (rank) => {
-    if (rank === 1) return 'from-amber-500/20 via-pink-500/10 to-transparent border-amber-500/40 shadow-glow-amber';
+    if (rank === 1) return 'from-mist-500/20 via-eucalyptus-500/10 to-transparent border-mist-500/40 shadow-lg shadow-mist-500/20';
     if (rank === 2) return 'from-slate-400/20 via-pink-500/5 to-transparent border-slate-400/30';
-    if (rank === 3) return 'from-orange-500/20 via-amber-500/5 to-transparent border-orange-400/30';
+    if (rank === 3) return 'from-eucalyptus-500/20 via-mist-500/5 to-transparent border-eucalyptus-500/30';
     return 'from-white/[0.03] to-transparent border-white/5';
   };
 
@@ -68,10 +68,10 @@ const Leaderboard = () => {
   return (
     <>
       {isAdmin ? <Navbar /> : <Sidebar />}
-      <main className={`min-h-screen pb-0 px-0 w-full flex bg-slate-50 dark:bg-[#09090e] transition-colors ${isAdmin ? 'pt-16' : 'ml-16 sm:ml-64'}`}>
+      <main className={`min-h-screen pb-0 px-0 w-full flex bg-[#F2EFE2] dark:bg-[#1D2324] transition-colors ${isAdmin ? 'pt-16' : 'ml-16 sm:ml-64'}`}>
 
         {/* ─── MAIN CONTENT AREA ─── */}
-        <div className="flex-1 h-screen overflow-y-auto bg-slate-50/50 dark:bg-[#09090e]">
+        <div className="flex-1 h-screen overflow-y-auto bg-[#F2EFE2] dark:bg-[#1D2324]">
           <div className="max-w-5xl mx-auto w-full px-6 py-8">
 
             {/* PAGE HEADER (standardized) */}
@@ -81,7 +81,7 @@ const Leaderboard = () => {
                 <span className="flex items-center gap-3">
                   <div
                     className="w-10 h-10 rounded-xl flex items-center justify-center text-white shadow-md shadow-pink-500/20 shrink-0"
-                    style={{ background: 'linear-gradient(135deg, #ec4899, #ef4444, #f59e0b)' }}
+                    style={{ background: 'linear-gradient(135deg, #6c7a89, #596674, #414c57)' }}
                   >
                     <Trophy size={22} />
                   </div>
@@ -131,14 +131,14 @@ const Leaderboard = () => {
                       initial={{ y: 20, opacity: 0 }}
                       animate={{ y: 0, opacity: 1 }}
                       transition={{ delay: rank * 0.08 }}
-                      className={`relative p-6 rounded-2xl border bg-gradient-to-br ${getRankBg(rank)} ${
-                        rank === 1 ? 'md:-translate-y-3 shadow-2xl glass-card-brand' : 'glass-card'
+                      className={`relative p-6 rounded-2xl border bg-gradient-to-br glass-card ${getRankBg(rank)} ${
+                        rank === 1 ? 'md:-translate-y-3 shadow-2xl ring-2 ring-mist-400/50' : ''
                       } text-center backdrop-blur-md`}
                     >
                       <div className="absolute -top-4 left-1/2 -translate-x-1/2">
                         {getRankIcon(rank)}
                       </div>
-                      <div className="w-16 h-16 rounded-2xl mx-auto mb-3 mt-2 overflow-hidden border border-white/20 bg-gradient-to-br from-pink-500/20 to-amber-500/20 p-1 flex items-center justify-center shadow-md">
+                      <div className="w-16 h-16 rounded-2xl mx-auto mb-3 mt-2 overflow-hidden border border-white/20 bg-gradient-to-br from-eucalyptus-500/20 to-mist-500/20 p-1 flex items-center justify-center shadow-md">
                         <img
                           src={getDicebear(item.anonymous_id)}
                           alt={item.anonymous_id}
@@ -154,12 +154,12 @@ const Leaderboard = () => {
                         <BadgeDisplay tier={item.badge_tier || 'bronze'} size="sm" />
                         <div className="grid grid-cols-2 gap-3 w-full mt-3 pt-3 border-t border-slate-200/40 dark:border-white/5">
                           <div>
-                            <p className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Helped</p>
+                            <p className="text-xs text-slate-400 uppercase tracking-wider font-semibold">Helped</p>
                             <p className="text-base font-extrabold text-slate-900 dark:text-white font-mono">{item.help_count}</p>
                           </div>
                           <div>
-                            <p className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Rating</p>
-                            <p className="text-base font-extrabold text-amber-500 font-mono">★ {parseFloat(item.avg_rating).toFixed(1)}</p>
+                            <p className="text-xs text-slate-400 uppercase tracking-wider font-semibold">Rating</p>
+                            <p className="text-base font-extrabold text-mist-600 dark:text-mist-300 font-mono">★ {parseFloat(item.avg_rating).toFixed(1)}</p>
                           </div>
                         </div>
                       </div>
@@ -173,7 +173,7 @@ const Leaderboard = () => {
             <div className="bg-white dark:bg-[#111118] border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xl w-full">
               <div className="overflow-x-auto w-full">
               {/* Table Header */}
-              <div className="grid min-w-[640px] grid-cols-12 gap-2 px-3 py-3 border-b border-slate-200/80 dark:border-white/5 text-slate-400 text-[11px] font-bold uppercase tracking-wider bg-slate-100/50 dark:bg-white/[0.02]">
+              <div className="grid min-w-[640px] grid-cols-12 gap-2 px-3 py-3 border-b border-slate-200/80 dark:border-white/5 text-slate-400 text-xs font-bold uppercase tracking-wider bg-slate-100/50 dark:bg-white/[0.02]">
                 <div className="col-span-1 text-center">Rank</div>
                 <div className="col-span-4">Peer Helper</div>
                 <div className="col-span-3">Department</div>
@@ -241,7 +241,7 @@ const Leaderboard = () => {
                       <div className="col-span-1 text-center font-bold text-slate-800 dark:text-white text-xs font-mono">
                         {item.help_count}
                       </div>
-                      <div className="col-span-1 text-right font-extrabold text-amber-500 text-xs font-mono">
+                      <div className="col-span-1 text-right font-extrabold text-mist-600 dark:text-mist-300 text-xs font-mono">
                         ★ {parseFloat(item.avg_rating).toFixed(1)}
                       </div>
                     </motion.div>

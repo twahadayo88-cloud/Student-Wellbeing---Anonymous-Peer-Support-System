@@ -197,16 +197,22 @@ function initCronJobs() {
       `);
 
       for (const p of profiles) {
-        const newId = generateNewId();
-        
-        // 1. Store in history
-        await query(
-          'INSERT INTO anonymous_id_history (user_id, old_anonymous_id, new_anonymous_id) VALUES (?, ?, ?)',
-          [p.user_id, p.anonymous_id, newId]
-        );
-
-        // 2. Update profile
-        await query('UPDATE profiles SET anonymous_id = ? WHERE user_id = ?', [newId, p.user_id]);
+        for (let attempt = 0; attempt < 5; attempt++) {
+          const newId = generateNewId();
+          try {
+            await query('UPDATE profiles SET anonymous_id = ? WHERE user_id = ?', [newId, p.user_id]);
+            await query('UPDATE anonymous_id_map SET anonymous_id = ? WHERE user_id = ?', [newId, p.user_id]);
+            await query(
+              'INSERT INTO anonymous_id_history (user_id, old_anonymous_id, new_anonymous_id) VALUES (?, ?, ?)',
+              [p.user_id, p.anonymous_id, newId]
+            );
+            break;
+          } catch (rotErr) {
+            if (rotErr.code !== 'ER_DUP_ENTRY' || attempt === 4) {
+              logger.warn(`Failed to rotate ID for user ${p.user_id}`, { error: rotErr.message });
+            }
+          }
+        }
       }
 
       logger.info(`Rotated IDs for ${profiles.length} students`);
@@ -220,8 +226,7 @@ function initCronJobs() {
     logger.info('Starting GDPR cleanup tasks');
     try {
       // A. Posts auto-delete after 90 days (non-flagged)
-      // Assuming 'posts' table exists (Academic Support Board / Community Notice Board)
-      const tables = ['academic_requests', 'notice_posts', 'library_uploads'];
+      const tables = ['academic_requests', 'notice_posts'];
       for (const table of tables) {
         try {
           let queryStr = `

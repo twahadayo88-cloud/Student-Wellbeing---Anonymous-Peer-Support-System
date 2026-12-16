@@ -38,7 +38,7 @@ export default function ForgotPassword() {
       <div className="min-h-screen flex items-center justify-center pt-20 pb-12 px-4 relative overflow-hidden bg-slate-50 dark:bg-[#09090e] transition-colors">
         {/* Decorative Orbs */}
         <div className="orb orb-pink -top-20 -left-20 pointer-events-none" />
-        <div className="orb orb-amber top-1/2 -right-24 pointer-events-none" />
+        <div className="orb orb-purple top-1/2 -right-24 pointer-events-none" />
 
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -50,7 +50,7 @@ export default function ForgotPassword() {
             <div className="text-center mb-8">
               <div
                 className="w-14 h-14 rounded-2xl flex items-center justify-center text-white font-extrabold text-xl mx-auto mb-4 shadow-lg shadow-pink-500/30"
-                style={{ background: 'linear-gradient(135deg, #ec4899, #ef4444, #f59e0b)' }}
+                style={{ background: 'linear-gradient(135deg, #6c7a89, #596674, #414c57)' }}
               >
                 PB
               </div>
@@ -66,7 +66,7 @@ export default function ForgotPassword() {
               <motion.div
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className="mb-5 p-3.5 bg-red-500/10 dark:bg-red-500/15 text-red-600 dark:text-red-400 rounded-xl text-xs border border-red-500/30 font-medium"
+                className="mb-5 p-3.5 bg-soot-500/10 dark:bg-soot-500/15 text-soot-600 dark:text-soot-400 rounded-xl text-xs border border-soot-500/30 font-medium"
               >
                 {error}
               </motion.div>

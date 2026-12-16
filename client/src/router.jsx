@@ -18,6 +18,7 @@ import ComplaintReview from './pages/ComplaintReview';
 import ResourceLibrary from './pages/ResourceLibrary';
 import NoticeBoard from './pages/NoticeBoard';
 import Announcements from './pages/Announcements';
+import PrivacyPolicy from './pages/PrivacyPolicy';
 import PrivateRoute from './components/auth/PrivateRoute';
 
 /**
@@ -101,6 +102,14 @@ function AppRouter() {
         element={
           <PrivateRoute roles={['student', 'faculty', 'admin', 'super_admin']}>
             <PageWrapper><NoticeBoard /></PageWrapper>
+          </PrivateRoute>
+        }
+      />
+      <Route
+        path="/privacy-policy"
+        element={
+          <PrivateRoute roles={['student', 'faculty', 'admin', 'super_admin']}>
+            <PageWrapper><PrivacyPolicy /></PageWrapper>
           </PrivateRoute>
         }
       />

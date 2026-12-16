@@ -233,7 +233,33 @@ class TrustService {
     sql += ' ORDER BY rank_position ASC LIMIT 100';
     const [rows] = await query(sql, params);
 
-    // If monthly leaderboard table is empty (cron hasn't run yet), fallback to a live query
+    // If current month has no rows yet (cron hasn't run / no activity this month),
+    // fall back to the most recent month that has data so the board is never blank
+    // when historical data exists.
+    if (rows.length === 0) {
+      const [latest] = await query(
+        'SELECT month_year FROM monthly_leaderboard ORDER BY month_year DESC LIMIT 1'
+      );
+      if (latest.length) {
+        const latestParams = [latest[0].month_year];
+        let latestSql = 'SELECT * FROM monthly_leaderboard WHERE month_year = ?';
+        if (department) {
+          latestSql += ' AND department = ?';
+          latestParams.push(department);
+        }
+        latestSql += ' ORDER BY rank_position ASC LIMIT 100';
+        const [latestRows] = await query(latestSql, latestParams);
+        if (latestRows.length) {
+          return latestRows.map(row => {
+            const { trust_score: score, ...publicRow } = row;
+            delete publicRow.user_id;
+            return { ...publicRow, badge_tier: this.getBadgeTier(Number(score ?? 50)) };
+          });
+        }
+      }
+    }
+
+    // If no stored data at all, fallback to a live query
     if (rows.length === 0) {
       let liveSql = `
         SELECT 
@@ -245,12 +271,15 @@ class TrustService {
           ROW_NUMBER() OVER (${department ? 'ORDER BY COUNT(ar.id) DESC, AVG(f.rating) DESC' : 'PARTITION BY p.department ORDER BY COUNT(ar.id) DESC, AVG(f.rating) DESC'}) as rank_position
         FROM users u
         JOIN profiles p ON u.id = p.user_id
-        LEFT JOIN academic_requests ar ON ar.matched_helper_id = u.id AND ar.status = 'resolved'
+        LEFT JOIN academic_requests ar ON ar.matched_helper_id = u.id
+          AND ar.status = 'resolved'
+          AND DATE_FORMAT(ar.resolved_at, '%Y-%m') = ?
         LEFT JOIN feedback f ON f.to_user = u.id
+          AND DATE_FORMAT(f.created_at, '%Y-%m') = ?
         WHERE u.role = 'student'
           AND (u.deletion_scheduled_at IS NULL OR u.deletion_scheduled_at > NOW())
       `;
-      const liveParams = [];
+      const liveParams = [monthYear, monthYear];
       if (department) {
         liveSql += ' AND p.department = ?';
         liveParams.push(department);

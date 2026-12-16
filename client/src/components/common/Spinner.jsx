@@ -10,7 +10,7 @@ export default function Spinner({ size = 'md', className = '' }) {
 
   return (
     <div
-      className={`${sizes[size]} border-pink-500/20 border-t-pink-500 border-r-amber-500 rounded-full animate-spin shadow-sm shadow-pink-500/20 ${className}`}
+      className={`${sizes[size]} border-eucalyptus-500/20 border-t-eucalyptus-500 border-r-mist-500 rounded-full animate-spin shadow-sm shadow-eucalyptus-500/20 ${className}`}
       role="status"
       aria-label="Loading"
     />

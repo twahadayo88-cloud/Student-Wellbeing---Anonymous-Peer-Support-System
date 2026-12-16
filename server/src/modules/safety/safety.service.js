@@ -333,7 +333,7 @@ async function updateBehaviorScore(
   );
 
   const oldScore =
-    oldRows[0]?.behavior_score || 100;
+    oldRows[0]?.behavior_score ?? 100;
 
 
   await query(

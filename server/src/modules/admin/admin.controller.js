@@ -60,12 +60,16 @@ class AdminController {
     try {
       const { id } = req.params;
       const { role } = req.body;
-      
-      if (!role) {
-        throw new AppError('Role is required', HTTP_STATUS.BAD_REQUEST);
+      const userId = Number(id);
+
+      if (!Number.isSafeInteger(userId) || userId < 1) {
+        throw AppError.badRequest('Invalid user ID.');
+      }
+      if (typeof role !== 'string') {
+        throw AppError.badRequest('Role is required.');
       }
 
-      await adminService.updateUserRole(id, role, req.user.id);
+      await adminService.updateUserRole(userId, role, req.user.user_id, req.user.role);
       
       res.status(HTTP_STATUS.OK).json({
         success: true,
@@ -101,8 +105,21 @@ class AdminController {
     res.status(HTTP_STATUS.OK).json({ success: true, data });
   });
 
-  getPendingAppeals = asyncHandler(async (_req, res) => {
-    const data = await adminService.getPendingNoticeAppeals();
+  invalidateAllSessions = asyncHandler(async (req, res) => {
+    const justification = typeof req.body?.justification === 'string' ? req.body.justification.trim() : '';
+    if (justification.length < 10 || justification.length > 1000) {
+      throw AppError.badRequest('A justification of 10 to 1000 characters is required.');
+    }
+    const invalidatedCount = await adminService.invalidateNonAdminSessions(req.user.user_id, justification);
+    res.status(HTTP_STATUS.OK).json({
+      success: true,
+      message: `Invalidated sessions for ${invalidatedCount} accounts.`,
+      data: { invalidated_count: invalidatedCount },
+    });
+  });
+
+  getPendingAppeals = asyncHandler(async (req, res) => {
+    const data = await adminService.getPendingNoticeAppeals(req.query.status);
     res.status(HTTP_STATUS.OK).json({ success: true, data });
   });
 
@@ -177,6 +194,23 @@ class AdminController {
     }
     await adminService.recordPolicyReview(req.user.user_id, summary);
     res.status(HTTP_STATUS.CREATED).json({ success: true });
+  });
+
+  overrideBehaviorScore = asyncHandler(async (req, res) => {
+    const userId = Number(req.params.id);
+    if (!Number.isSafeInteger(userId) || userId < 1) {
+      throw AppError.badRequest('Invalid user ID.');
+    }
+    const score = Number(req.body.score);
+    if (!Number.isInteger(score) || score < 0 || score > 100) {
+      throw AppError.badRequest('Behavior score must be an integer between 0 and 100.');
+    }
+    const justification = typeof req.body.justification === 'string' ? req.body.justification.trim() : '';
+    if (justification.length < 10 || justification.length > 1000) {
+      throw AppError.badRequest('Justification must be between 10 and 1000 characters.');
+    }
+    const result = await adminService.overrideBehaviorScore(userId, score, justification, req.user.user_id);
+    res.status(HTTP_STATUS.OK).json({ success: true, data: result, message: 'Behavior score updated.' });
   });
 }
 
