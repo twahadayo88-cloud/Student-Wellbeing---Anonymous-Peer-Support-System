@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { 
   ShieldCheck, 
   BookOpen, 
@@ -18,6 +18,7 @@ import toast from 'react-hot-toast';
 
 export default function FacultyDashboard({ user }) {
   const navigate = useNavigate();
+  const shouldReduceMotion = useReducedMotion();
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState(null);
   const [complaints, setComplaints] = useState([]);
@@ -85,10 +86,17 @@ export default function FacultyDashboard({ user }) {
     ?.trim() || 'Respected Faculty Member';
 
   const fadeUp = (delay = 0) => ({
-    initial: { opacity: 0, y: 15 },
+    initial: { opacity: shouldReduceMotion ? 1 : 0, y: shouldReduceMotion ? 0 : 15 },
     animate: { opacity: 1, y: 0 },
-    transition: { duration: 0.4, delay }
+    transition: { duration: shouldReduceMotion ? 0 : 0.35, delay: shouldReduceMotion ? 0 : delay }
   });
+
+  const tabMotion = {
+    initial: { opacity: shouldReduceMotion ? 1 : 0, y: shouldReduceMotion ? 0 : 6 },
+    animate: { opacity: 1, y: 0 },
+    exit: { opacity: shouldReduceMotion ? 1 : 0, y: 0 },
+    transition: { duration: shouldReduceMotion ? 0 : 0.18 }
+  };
 
   const facultyStats = [
     {
@@ -227,8 +235,8 @@ export default function FacultyDashboard({ user }) {
               type="button"
               key={stat.id}
               {...fadeUp(0.08 + i * 0.04)}
-              whileHover={{ y: -2, scale: 1.01 }}
-              whileTap={{ scale: 0.99 }}
+              whileHover={shouldReduceMotion ? undefined : { y: -2, scale: 1.01 }}
+              whileTap={shouldReduceMotion ? undefined : { scale: 0.99 }}
               onClick={() => navigate(stat.link)}
               className="group flex w-full cursor-pointer select-none flex-col justify-between rounded-xl border border-[#98AA9D]/30 bg-white/90 p-3.5 text-left shadow-sm transition-all hover:border-[#697C70]/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#697C70] focus-visible:ring-offset-2 dark:border-[#98AA9D]/20 dark:bg-[#2D3536]/90 dark:hover:border-[#B3C9D6]/40 dark:focus-visible:ring-offset-[#1D2324] sm:p-4"
             >
@@ -335,8 +343,10 @@ export default function FacultyDashboard({ user }) {
 
           <div className="flex flex-wrap items-center gap-2">
             <button
+              type="button"
+              aria-pressed={activeTab === 'announcements'}
               onClick={() => setActiveTab('announcements')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900 ${
                 activeTab === 'announcements'
                   ? 'bg-primary-600 text-white'
                   : 'bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-300 hover:bg-surface-200'
@@ -345,8 +355,10 @@ export default function FacultyDashboard({ user }) {
               Announcements ({pendingAnnouncements.length})
             </button>
             <button
+              type="button"
+              aria-pressed={activeTab === 'resources'}
               onClick={() => setActiveTab('resources')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900 ${
                 activeTab === 'resources'
                   ? 'bg-primary-600 text-white'
                   : 'bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-300 hover:bg-surface-200'
@@ -355,8 +367,10 @@ export default function FacultyDashboard({ user }) {
               Resources ({pendingResources.length})
             </button>
             <button
+              type="button"
+              aria-pressed={activeTab === 'complaints'}
               onClick={() => setActiveTab('complaints')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900 ${
                 activeTab === 'complaints'
                   ? 'bg-primary-600 text-white'
                   : 'bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-300 hover:bg-surface-200'
@@ -368,7 +382,8 @@ export default function FacultyDashboard({ user }) {
         </div>
 
         {/* Tab Content */}
-        <div className="mt-5">
+        <AnimatePresence mode="wait" initial={false}>
+        <motion.div key={activeTab} {...tabMotion} className="mt-5">
           {activeTab === 'announcements' && (
             <div>
               <div className="mb-4 flex items-center justify-between">
@@ -495,7 +510,8 @@ export default function FacultyDashboard({ user }) {
               )}
             </div>
           )}
-        </div>
+        </motion.div>
+        </AnimatePresence>
       </motion.div>
 
       {/* ─── Faculty Quick Action Links ─── */}

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowUpRight, Check, Eye, History, RefreshCw, ShieldCheck, X } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import api from '../services/api';
@@ -48,6 +49,7 @@ function formatDetails(details) {
 
 export default function ComplaintReview() {
   const { user } = useAuth();
+  const shouldReduceMotion = useReducedMotion();
   const isFaculty = user?.role === 'faculty';
   const isHigherAuthority = user?.role === 'admin' || user?.role === 'super_admin';
 
@@ -190,13 +192,19 @@ export default function ComplaintReview() {
   }
 
   const title = isFaculty ? 'Assigned Complaints' : 'Escalated Complaints';
+  const revealMotion = {
+    initial: { opacity: shouldReduceMotion ? 1 : 0, y: shouldReduceMotion ? 0 : 8 },
+    animate: { opacity: 1, y: 0 },
+    exit: { opacity: shouldReduceMotion ? 1 : 0, y: 0 },
+    transition: { duration: shouldReduceMotion ? 0 : 0.2 }
+  };
 
   return (
     <>
       {isFaculty ? <Sidebar /> : <Navbar />}
       <main className={`min-h-screen bg-[#F2EFE2] dark:bg-[#1D2324] px-4 pb-12 sm:px-6 lg:px-8 transition-colors ${isFaculty ? 'ml-16 pt-6 sm:ml-64' : 'pt-24'}`}>
-        <div className="mx-auto max-w-5xl space-y-6">
-          <header className="flex flex-wrap items-center justify-between gap-4">
+        <div className="mx-auto max-w-6xl space-y-7">
+          <motion.header {...revealMotion} className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-pink-500/10 border border-pink-500/20 text-pink-600 dark:text-pink-400 text-xs font-bold uppercase tracking-wider mb-2">
                 <History className="w-3.5 h-3.5" />
@@ -214,12 +222,17 @@ export default function ComplaintReview() {
             <button type="button" onClick={load} disabled={loading} className="btn-secondary text-xs inline-flex items-center gap-2">
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
             </button>
-          </header>
+          </motion.header>
 
-          {error && <div className="rounded-xl border border-soot-500/20 bg-soot-500/10 p-4 text-sm text-soot-600 dark:text-soot-400">{error}</div>}
+          <AnimatePresence initial={false}>
+          {error && (
+            <motion.div key="review-error" {...revealMotion} role="alert" className="rounded-xl border border-soot-500/20 bg-soot-500/10 p-4 text-sm text-soot-600 dark:text-soot-400">
+              {error}
+            </motion.div>
+          )}
 
           {isHigherAuthority && revealedIdentity && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-mist-500/30 bg-mist-500/10 p-4 text-sm text-mist-900 dark:text-mist-200">
+            <motion.div key="revealed-identity" {...revealMotion} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-mist-500/30 bg-mist-500/10 p-4 text-sm text-mist-900 dark:text-mist-200">
               <div>
                 <p className="font-bold">Approved Identity Reveal{revealedIdentity.complaint_id ? ` · Case #${revealedIdentity.complaint_id}` : ''}</p>
                 <p className="mt-0.5 font-mono text-xs">Real Account Email: {revealedIdentity.email || 'Account unavailable'}</p>
@@ -227,14 +240,15 @@ export default function ComplaintReview() {
               <button type="button" onClick={() => setRevealedIdentity(null)} className="btn-secondary text-xs">
                 Dismiss
               </button>
-            </div>
+            </motion.div>
           )}
+          </AnimatePresence>
 
           {isHigherAuthority && pendingReveals.length > 0 && (
-            <section className="space-y-3">
+            <motion.section {...revealMotion} className="space-y-3">
               <h2 className="text-sm font-bold uppercase tracking-wider text-mist-700 dark:text-mist-300">Pending Identity Approvals</h2>
               {pendingReveals.map(item => (
-                <div key={item.record_id} className="glass-card-brand flex flex-wrap items-center justify-between gap-4 p-5 rounded-2xl bg-white dark:bg-[#111118] border border-slate-200 dark:border-slate-800">
+                <div key={item.record_id} className="glass-card flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#111118]">
                   <div>
                     <p className="text-sm font-mono font-bold text-slate-900 dark:text-white">
                       Complaint #{item.complaint_id}
@@ -252,7 +266,7 @@ export default function ComplaintReview() {
                   </button>
                 </div>
               ))}
-            </section>
+            </motion.section>
           )}
 
           {loading ? (
@@ -274,8 +288,13 @@ export default function ComplaintReview() {
             </div>
           ) : (
             <div className="space-y-4">
-              {complaints.map(item => (
-                <article key={item.id} className="glass-card space-y-4 border-l-4 border-l-pink-500 p-6 rounded-2xl bg-white dark:bg-[#111118] border border-slate-200 dark:border-white/5 hover:border-pink-500/30 transition-all">
+            {complaints.map((item, index) => (
+              <motion.article
+                key={item.id}
+                {...revealMotion}
+                transition={{ duration: shouldReduceMotion ? 0 : 0.2, delay: shouldReduceMotion ? 0 : Math.min(index * 0.025, 0.1) }}
+                className="glass-card space-y-4 rounded-2xl border border-slate-200 border-l-4 border-l-pink-500 bg-white p-5 transition-colors hover:border-pink-500/40 dark:border-white/10 dark:border-l-pink-500 dark:bg-[#111118] sm:p-6"
+              >
                   <header className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <p className="text-base font-bold capitalize text-slate-900 dark:text-white">
@@ -384,13 +403,13 @@ export default function ComplaintReview() {
                       ))}
                     </ol>
                   )}
-                </article>
+                </motion.article>
               ))}
             </div>
           )}
 
           {isHigherAuthority && (
-            <section className="glass-card rounded-2xl bg-white dark:bg-[#111118] border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+            <motion.section {...revealMotion} className="glass-card space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-[#111118] sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -435,7 +454,7 @@ export default function ComplaintReview() {
                 <p className="text-xs text-slate-500 dark:text-surface-400 py-4 text-center">No audit history entries match this filter.</p>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
+                  <table className="w-full min-w-[680px] text-left text-xs">
                     <thead className="border-b border-slate-200 dark:border-white/10 text-slate-500 dark:text-surface-400 uppercase font-mono">
                       <tr>
                         <th className="py-2 pr-3">Case</th>
@@ -471,7 +490,7 @@ export default function ComplaintReview() {
                   )}
                 </div>
               )}
-            </section>
+            </motion.section>
           )}
         </div>
       </main>

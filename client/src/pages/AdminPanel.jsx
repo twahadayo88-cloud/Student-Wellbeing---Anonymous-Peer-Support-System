@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   Activity,
   AlertTriangle,
@@ -55,6 +55,7 @@ const dedupeEscalationRecords = (records) => {
 export default function AdminPanel() {
   const { user } = useAuth();
   const { socket, isConnected } = useSocket();
+  const shouldReduceMotion = useReducedMotion();
 
   const [stats, setStats] = useState({
     total_users: 0,
@@ -595,9 +596,9 @@ export default function AdminPanel() {
   ];
 
   const fadeUp = {
-    initial: { opacity: 0, y: 10 },
+    initial: { opacity: shouldReduceMotion ? 1 : 0, y: shouldReduceMotion ? 0 : 10 },
     animate: { opacity: 1, y: 0 },
-    transition: { duration: 0.3 }
+    transition: { duration: shouldReduceMotion ? 0 : 0.3 }
   };
 
   return (
@@ -696,10 +697,10 @@ export default function AdminPanel() {
                 type="button"
                 key={card.label}
                 onClick={() => selectTab(card.tab)}
-                initial={{ opacity: 0, y: 10 }}
+                initial={{ opacity: shouldReduceMotion ? 1 : 0, y: shouldReduceMotion ? 0 : 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                whileHover={{ y: -2, scale: 1.01 }}
-                transition={{ duration: 0.22, delay: idx * 0.04 }}
+                whileHover={shouldReduceMotion ? undefined : { y: -2, scale: 1.01 }}
+                transition={{ duration: shouldReduceMotion ? 0 : 0.22, delay: shouldReduceMotion ? 0 : idx * 0.04 }}
                 className="glass-card group rounded-xl border border-[#98AA9D]/30 p-3.5 text-left transition-all hover:border-[#697C70]/50 hover:shadow-md dark:border-[#98AA9D]/20 dark:hover:border-[#B3C9D6]/40"
               >
                 <div className="flex items-start justify-between gap-2">
@@ -759,12 +760,13 @@ export default function AdminPanel() {
           </nav>
 
           {/* Tab Content */}
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={activeTab}
-            initial={{ opacity: 0, x: 10 }}
+          initial={{ opacity: shouldReduceMotion ? 1 : 0, x: shouldReduceMotion ? 0 : 10 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -10 }}
+          exit={{ opacity: shouldReduceMotion ? 1 : 0, x: shouldReduceMotion ? 0 : -10 }}
+          transition={{ duration: shouldReduceMotion ? 0 : 0.2 }}
             className="space-y-6"
           >
             {activeTab === 'overview' && (
@@ -1037,7 +1039,7 @@ export default function AdminPanel() {
                         ? (entries.reduce((sum, entry) => sum + Number(entry.avg_score || 0), 0) / entries.length).toFixed(1)
                         : '—';
                       return (
-                      <div key={department} className="glass-card p-6">
+                      <div key={department} className="glass-card min-w-0 rounded-2xl border border-slate-200/80 p-5 dark:border-white/10 sm:p-6">
                         <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
                           <div>
                             <h3 className="font-bold text-surface-900 dark:text-white">{department || 'Unassigned department'}</h3>
@@ -1052,7 +1054,7 @@ export default function AdminPanel() {
                             </span>
                           </div>
                         </div>
-                        <div className="h-60">
+                        <div className="h-56 min-w-0 sm:h-64">
                           <ResponsiveContainer width="100%" height="100%">
                             <AreaChart data={entries} margin={{ top: 8, right: 16, left: -12, bottom: 2 }}>
                               <defs>
@@ -1080,7 +1082,8 @@ export default function AdminPanel() {
                                 fill={`url(#admin-mood-fill-${department.replace(/[^a-zA-Z0-9]/g, '')})`}
                                 dot={{ r: 4, fill: '#697C70', stroke: '#F2EFE2', strokeWidth: 2 }}
                                 activeDot={{ r: 6, fill: '#B3C9D6', stroke: '#2D3536', strokeWidth: 2 }}
-                                animationDuration={800}
+                                isAnimationActive={!shouldReduceMotion}
+                                animationDuration={shouldReduceMotion ? 0 : 800}
                               />
                             </AreaChart>
                           </ResponsiveContainer>
@@ -1105,7 +1108,7 @@ export default function AdminPanel() {
                   />
                 </div>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left">
+                  <table className="w-full min-w-[760px] text-left">
                     <thead className="bg-surface-50 dark:bg-surface-800/50 text-xs uppercase tracking-widest font-bold text-surface-500">
                       <tr>
                         <th className="px-6 py-4">Anonymous ID</th>
@@ -1123,14 +1126,18 @@ export default function AdminPanel() {
                           <td className="px-6 py-4 text-surface-600 dark:text-surface-400">{u.email}</td>
                           <td className="px-6 py-4">
                             <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
-                              u.role === 'student' ? 'bg-mist-100 text-soot-600' : 'bg-mist-100 text-mist-600'
+                              u.role === 'student'
+                                ? 'bg-mist-100 text-mist-700 dark:bg-mist-500/15 dark:text-mist-300'
+                                : 'bg-primary-100 text-primary-700 dark:bg-primary-500/15 dark:text-primary-300'
                             }`}>
                               {u.role}
                             </span>
                           </td>
                           <td className="px-6 py-4">
                             <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
-                              u.is_locked ? 'bg-soot-100 text-soot-600' : 'bg-eucalyptus-100 text-eucalyptus-600'
+                              u.is_locked
+                                ? 'bg-soot-100 text-soot-700 dark:bg-soot-500/15 dark:text-soot-300'
+                                : 'bg-eucalyptus-100 text-eucalyptus-700 dark:bg-eucalyptus-500/15 dark:text-eucalyptus-300'
                             }`}>
                               {u.is_locked ? 'LOCKED' : 'ACTIVE'}
                             </span>
@@ -1199,7 +1206,7 @@ export default function AdminPanel() {
                 </div>
                 <div className="glass-card overflow-hidden">
                   <div className="overflow-x-auto">
-                  <table className="w-full text-left">
+                  <table className="w-full min-w-[640px] text-left">
                     <thead className="bg-surface-50 dark:bg-surface-800/50 text-xs uppercase tracking-widest font-bold text-surface-500">
                       <tr>
                         <th className="px-6 py-4">User</th>
@@ -1216,10 +1223,10 @@ export default function AdminPanel() {
                           <td className="px-6 py-4">
                             <span className={`text-xs font-bold px-2 py-0.5 rounded-full italic ${
                               String(v.severity).toUpperCase() === 'HIGH'
-                                ? 'bg-soot-100 text-soot-600'
+                                ? 'bg-soot-100 text-soot-700 dark:bg-soot-500/15 dark:text-soot-300'
                                 : String(v.severity).toUpperCase() === 'LOW'
-                                  ? 'bg-eucalyptus-100 text-eucalyptus-700'
-                                  : 'bg-mist-100 text-mist-700'
+                                  ? 'bg-eucalyptus-100 text-eucalyptus-700 dark:bg-eucalyptus-500/15 dark:text-eucalyptus-300'
+                                  : 'bg-mist-100 text-mist-700 dark:bg-mist-500/15 dark:text-mist-300'
                             }`}>
                               {v.severity}
                             </span>
@@ -1327,7 +1334,7 @@ export default function AdminPanel() {
                     <h2 className="text-lg font-bold mb-4">Escalation History</h2>
                     <div className="glass-card overflow-hidden">
                       <div className="overflow-x-auto">
-                        <table className="w-full text-left text-sm">
+                        <table className="w-full min-w-[600px] text-left text-sm">
                           <thead className="bg-surface-50 dark:bg-surface-800/50 text-xs font-bold text-surface-500 border-b border-surface-100 dark:border-surface-800">
                             <tr>
                               <th className="px-4 py-3">ID</th>
@@ -1408,7 +1415,7 @@ export default function AdminPanel() {
                   </label>
                 </div>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
+                  <table className="w-full min-w-[600px] text-left text-sm">
                     <thead className="bg-surface-50 text-xs uppercase text-surface-500 dark:bg-surface-800"><tr><th className="p-4">Anonymous ID</th><th className="p-4">Badge</th><th className="p-4">Department</th></tr></thead>
                     <tbody>
                       {filteredBadgeUsers.map((account, idx) => (
@@ -1460,7 +1467,7 @@ export default function AdminPanel() {
                   </label>
                 </div>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left">
+                  <table className="w-full min-w-[760px] text-left">
                     <thead className="bg-surface-50 dark:bg-surface-800/50 text-xs uppercase tracking-widest font-bold text-surface-500">
                       <tr>
                         <th className="px-6 py-4">ID</th>
@@ -1650,7 +1657,7 @@ export default function AdminPanel() {
                     </div>
                   </div>
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
+                    <table className="w-full min-w-[720px] text-left text-xs">
                       <thead className="bg-surface-50 dark:bg-surface-800/50 text-xs uppercase text-surface-500">
                         <tr>
                           <th className="px-3 py-2.5">Case</th>
@@ -1724,7 +1731,7 @@ export default function AdminPanel() {
             {activeTab === 'repeat-offenders' && !adminSectionLoading && (
               <section className="glass-card overflow-hidden">
                 <div className="border-b border-surface-200 p-5 dark:border-surface-800"><h2 className="font-bold">Repeat Offender Review</h2><p className="mt-1 text-xs text-surface-500">Accounts with at least three recorded violations in the last 90 days.</p></div>
-                <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-surface-50 text-xs uppercase text-surface-500 dark:bg-surface-800"><tr><th className="p-4">Anonymous ID</th><th className="p-4">Violations</th><th className="p-4">High severity</th><th className="p-4">Behavior score</th><th className="p-4">Latest</th></tr></thead><tbody>{repeatOffenders.map(row => <tr key={row.user_id} className="border-t border-surface-100 dark:border-surface-800"><td className="p-4 font-mono">{row.anonymous_id}</td><td className="p-4">{row.violation_count}</td><td className="p-4">{row.high_severity_count}</td><td className="p-4">{row.behavior_score}</td><td className="p-4">{new Date(row.last_violation_at).toLocaleString()}</td></tr>)}</tbody></table></div>
+                <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead className="bg-surface-50 text-xs uppercase text-surface-500 dark:bg-surface-800"><tr><th className="p-4">Anonymous ID</th><th className="p-4">Violations</th><th className="p-4">High severity</th><th className="p-4">Behavior score</th><th className="p-4">Latest</th></tr></thead><tbody>{repeatOffenders.map(row => <tr key={row.user_id} className="border-t border-surface-100 dark:border-surface-800"><td className="p-4 font-mono">{row.anonymous_id}</td><td className="p-4">{row.violation_count}</td><td className="p-4">{row.high_severity_count}</td><td className="p-4">{row.behavior_score}</td><td className="p-4">{new Date(row.last_violation_at).toLocaleString()}</td></tr>)}</tbody></table></div>
                 {repeatOffenders.length === 0 && <p className="p-8 text-center text-sm text-surface-500">No repeat-offender cases meet this threshold.</p>}
               </section>
             )}
@@ -1751,7 +1758,7 @@ export default function AdminPanel() {
                   </button>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-3"><div className="glass-card p-5"><p className="text-xs uppercase text-surface-500">Accounts requiring review</p><p className="mt-2 text-2xl font-bold">{securitySignals.accounts_requiring_review_count}</p></div><div className="glass-card p-5"><p className="text-xs uppercase text-surface-500">Locked accounts</p><p className="mt-2 text-2xl font-bold">{securitySignals.locked_account_count}</p></div><div className="glass-card p-5"><p className="text-xs uppercase text-surface-500">High-severity violations Â· 24h</p><p className="mt-2 text-2xl font-bold">{securitySignals.high_severity_violations_24h}</p></div></div>
-                <div className="glass-card overflow-hidden"><div className="border-b border-surface-200 p-5 dark:border-surface-800"><h2 className="font-bold">Accounts Requiring Security Review</h2></div><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-surface-50 text-xs uppercase text-surface-500 dark:bg-surface-800"><tr><th className="p-4">Anonymous ID</th><th className="p-4">Role signal</th><th className="p-4">Failed attempts</th><th className="p-4">Lock expires</th></tr></thead><tbody>{securitySignals.accounts_requiring_review.map(row => <tr key={row.user_id} className="border-t border-surface-100 dark:border-surface-800"><td className="p-4 font-mono">{row.anonymous_id || 'Profile unavailable'}</td><td className="p-4">{row.is_locked ? 'Locked' : 'Repeated login failures'}</td><td className="p-4">{row.failed_attempts}</td><td className="p-4">{row.lock_until ? new Date(row.lock_until).toLocaleString() : 'â€”'}</td></tr>)}</tbody></table></div>{securitySignals.accounts_requiring_review.length === 0 && <p className="p-8 text-center text-sm text-surface-500">No accounts currently require security review.</p>}</div>
+                <div className="glass-card overflow-hidden"><div className="border-b border-surface-200 p-5 dark:border-surface-800"><h2 className="font-bold">Accounts Requiring Security Review</h2></div><div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left text-sm"><thead className="bg-surface-50 text-xs uppercase text-surface-500 dark:bg-surface-800"><tr><th className="p-4">Anonymous ID</th><th className="p-4">Role signal</th><th className="p-4">Failed attempts</th><th className="p-4">Lock expires</th></tr></thead><tbody>{securitySignals.accounts_requiring_review.map(row => <tr key={row.user_id} className="border-t border-surface-100 dark:border-surface-800"><td className="p-4 font-mono">{row.anonymous_id || 'Profile unavailable'}</td><td className="p-4">{row.is_locked ? 'Locked' : 'Repeated login failures'}</td><td className="p-4">{row.failed_attempts}</td><td className="p-4">{row.lock_until ? new Date(row.lock_until).toLocaleString() : 'â€”'}</td></tr>)}</tbody></table></div>{securitySignals.accounts_requiring_review.length === 0 && <p className="p-8 text-center text-sm text-surface-500">No accounts currently require security review.</p>}</div>
               </section>
             )}
 
@@ -1791,7 +1798,7 @@ export default function AdminPanel() {
                   </h3>
                 </div>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left">
+                  <table className="w-full min-w-[760px] text-left">
                     <thead className="bg-surface-50 dark:bg-surface-800/50 text-xs uppercase tracking-widest font-bold text-surface-500">
                       <tr>
                         <th className="px-6 py-4">ID</th>
