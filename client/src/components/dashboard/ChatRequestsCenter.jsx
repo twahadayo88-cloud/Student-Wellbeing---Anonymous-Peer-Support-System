@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Clock3, Inbox, Send, X } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 
 const STATUS_FILTERS = ['All', 'Pending', 'Accepted', 'Declined', 'Expired'];
 
@@ -15,6 +16,7 @@ const statusClass = {
 };
 
 export default function ChatRequestsCenter({ requests, onRespond, respondingRequestId }) {
+  const shouldReduceMotion = useReducedMotion();
   const [activeDirection, setActiveDirection] = useState('incoming');
   const [activeFilter, setActiveFilter] = useState('Pending');
   const filterRequests = (items) => items
@@ -42,7 +44,15 @@ export default function ChatRequestsCenter({ requests, onRespond, respondingRequ
     const isResponding = respondingRequestId === requestId;
 
     return (
-      <article key={`${direction}-${requestId}`} className="glass-card p-5 sm:p-6">
+      <motion.article
+        key={`${direction}-${requestId}`}
+        layout={!shouldReduceMotion}
+        initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={shouldReduceMotion ? undefined : { opacity: 0, y: -6 }}
+        transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.2 }}
+        className="glass-card p-5 sm:p-6"
+      >
         <div className="flex items-start gap-4">
           <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full bg-gradient-to-br from-primary-200 to-primary-600 ring-2 ring-white dark:ring-slate-800">
             <img
@@ -117,7 +127,7 @@ export default function ChatRequestsCenter({ requests, onRespond, respondingRequ
             </Link>
           </div>
         )}
-      </article>
+      </motion.article>
     );
   });
 
@@ -149,15 +159,23 @@ export default function ChatRequestsCenter({ requests, onRespond, respondingRequ
             setActiveDirection('incoming');
             setActiveFilter('Pending');
           }}
-          className={`flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-bold transition-all ${
+          className={`relative flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-bold transition-colors ${
             isIncoming
-              ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white'
+              ? 'text-slate-900 dark:text-white'
               : 'text-slate-600 hover:bg-white/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white'
           }`}
         >
-          <Inbox size={16} />
-          <span>Received</span>
-          <span className={`rounded-full px-2 py-0.5 text-xs ${isIncoming ? 'bg-primary-100 text-primary-800 dark:bg-primary-500/15 dark:text-primary-200' : 'bg-slate-200 text-slate-700 dark:bg-white/10 dark:text-slate-300'}`}>
+          {isIncoming && (
+            <motion.span
+              layoutId="chat-request-direction-indicator"
+              aria-hidden="true"
+              transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18, ease: 'easeOut' }}
+              className="absolute inset-0 rounded-xl bg-white shadow-sm dark:bg-slate-800"
+            />
+          )}
+          <Inbox size={16} className="relative z-10" />
+          <span className="relative z-10">Received</span>
+          <span className={`relative z-10 rounded-full px-2 py-0.5 text-xs ${isIncoming ? 'bg-primary-100 text-primary-800 dark:bg-primary-500/15 dark:text-primary-200' : 'bg-slate-200 text-slate-700 dark:bg-white/10 dark:text-slate-300'}`}>
             {pendingIncomingCount}
           </span>
           {pendingIncomingCount > 0 && (
@@ -173,15 +191,23 @@ export default function ChatRequestsCenter({ requests, onRespond, respondingRequ
             setActiveDirection('sent');
             setActiveFilter('Pending');
           }}
-          className={`flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-bold transition-all ${
+          className={`relative flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-bold transition-colors ${
             !isIncoming
-              ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white'
+              ? 'text-slate-900 dark:text-white'
               : 'text-slate-600 hover:bg-white/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white'
           }`}
         >
-          <Send size={16} />
-          <span>Sent</span>
-          <span className={`rounded-full px-2 py-0.5 text-xs ${!isIncoming ? 'bg-primary-100 text-primary-800 dark:bg-primary-500/15 dark:text-primary-200' : 'bg-slate-200 text-slate-700 dark:bg-white/10 dark:text-slate-300'}`}>
+          {!isIncoming && (
+            <motion.span
+              layoutId="chat-request-direction-indicator"
+              aria-hidden="true"
+              transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18, ease: 'easeOut' }}
+              className="absolute inset-0 rounded-xl bg-white shadow-sm dark:bg-slate-800"
+            />
+          )}
+          <Send size={16} className="relative z-10" />
+          <span className="relative z-10">Sent</span>
+          <span className={`relative z-10 rounded-full px-2 py-0.5 text-xs ${!isIncoming ? 'bg-primary-100 text-primary-800 dark:bg-primary-500/15 dark:text-primary-200' : 'bg-slate-200 text-slate-700 dark:bg-white/10 dark:text-slate-300'}`}>
             {pendingSentCount}
           </span>
         </button>
@@ -198,13 +224,21 @@ export default function ChatRequestsCenter({ requests, onRespond, respondingRequ
               type="button"
               aria-pressed={activeFilter === filter}
               onClick={() => setActiveFilter(filter)}
-              className={`rounded-full border px-4 py-2 text-xs font-bold transition-colors ${
+              className={`relative overflow-hidden rounded-full border px-4 py-2 text-xs font-bold transition-colors ${
                 activeFilter === filter
-                  ? 'border-primary-700 bg-gradient-to-r from-primary-500 to-primary-700 text-white shadow-sm shadow-primary-700/20'
+                  ? 'border-primary-700 text-white shadow-sm shadow-primary-700/20'
                   : 'border-slate-200 text-slate-600 hover:border-primary-300 dark:border-white/10 dark:text-slate-300 dark:hover:border-primary-500/50'
               }`}
             >
-              {filter}
+              {activeFilter === filter && (
+                <motion.span
+                  layoutId="chat-request-filter-indicator"
+                  aria-hidden="true"
+                  transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.16, ease: 'easeOut' }}
+                  className="absolute inset-0 rounded-full bg-gradient-to-r from-primary-500 to-primary-700"
+                />
+              )}
+              <span className="relative z-10">{filter}</span>
             </button>
           ))}
         </div>
@@ -214,8 +248,16 @@ export default function ChatRequestsCenter({ requests, onRespond, respondingRequ
         id="chat-requests-panel"
         aria-live="polite"
       >
+      <AnimatePresence mode="wait" initial={false}>
       {activeRequests.length === 0 ? (
-        <div className="glass-card flex flex-col items-center rounded-2xl px-6 py-12 text-center sm:py-16">
+        <motion.div
+          key={`empty-${activeDirection}-${activeFilter}`}
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
+          transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.16 }}
+          className="glass-card flex flex-col items-center rounded-2xl px-6 py-12 text-center sm:py-16"
+        >
           <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-500/10 text-primary-600 dark:text-primary-300">
             {isIncoming ? <Inbox size={26} /> : <Send size={26} />}
           </div>
@@ -231,12 +273,20 @@ export default function ChatRequestsCenter({ requests, onRespond, respondingRequ
                 : 'Requests you send to other students will appear here with their reply status.'
               : `There are no ${activeFilter.toLowerCase()} requests in this list.`}
           </p>
-        </div>
+        </motion.div>
       ) : (
-        <div className="grid gap-4 xl:grid-cols-2">
+        <motion.div
+          key={`requests-${activeDirection}-${activeFilter}`}
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
+          transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.16 }}
+          className="grid gap-4 xl:grid-cols-2"
+        >
           {renderRequests(activeRequests, isIncoming ? 'received' : 'sent')}
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
       </div>
     </section>
   );

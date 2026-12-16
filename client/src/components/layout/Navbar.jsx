@@ -94,7 +94,7 @@ export default function Navbar() {
       <div className="h-[1.5px] w-full bg-gradient-to-r from-transparent via-primary-500 to-transparent opacity-60" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-15 py-3">
+        <div className="flex items-center justify-between h-15 px-[30px] py-5 m-2.5 rounded-[20px]">
 
           {/* ─── Logo ─── */}
           <Link to="/" className="flex items-center gap-2.5 group" id="nav-logo">
@@ -255,14 +255,14 @@ export default function Navbar() {
                 <Link
                   to="/login"
                   id="nav-login"
-                  className="text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors px-4 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/6"
+                  className="text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors px-[25px] py-3 rounded-xl hover:bg-slate-100 dark:hover:bg-white/6 m-0"
                 >
                   Log In
                 </Link>
                 <Link
                   to="/register"
                   id="nav-register"
-                  className="btn-primary text-sm py-2 px-5"
+                  className="btn-primary text-sm px-[25px] py-3 flex-row"
                 >
                   Sign Up
                 </Link>
@@ -391,7 +391,7 @@ function ThemeToggleBtn({ isDark, toggleTheme }) {
           <path fillRule="evenodd" d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z" clipRule="evenodd" />
         </svg>
       ) : (
-        <svg className="w-4 h-4 text-slate-500 group-hover:-rotate-12 transition-transform duration-300" fill="currentColor" viewBox="0 0 20 20">
+        <svg className="w-4 h-4 text-slate-500 group-hover:-rotate-12 transition-transform duration-300 p-0" fill="currentColor" viewBox="0 0 20 20">
           <path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z" />
         </svg>
       )}

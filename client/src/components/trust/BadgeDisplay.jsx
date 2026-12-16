@@ -1,6 +1,6 @@
 import React from 'react';
 import { Award, Shield, Star, Zap, Trophy, Crown, Medal } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 
 const BADGE_CONFIG = {
   platinum: {
@@ -42,6 +42,7 @@ const BADGE_CONFIG = {
 };
 
 const BadgeDisplay = ({ tier = 'bronze', showLabel = true, size = 'md' }) => {
+  const shouldReduceMotion = useReducedMotion();
   const normalizedTier = (tier || 'bronze').toLowerCase();
   const config = BADGE_CONFIG[normalizedTier] || BADGE_CONFIG.bronze;
   const Icon = config.icon;
@@ -60,9 +61,11 @@ const BadgeDisplay = ({ tier = 'bronze', showLabel = true, size = 'md' }) => {
 
   return (
     <motion.div 
-      initial={{ scale: 0.9, opacity: 0 }}
+      initial={shouldReduceMotion ? false : { scale: 0.96, opacity: 0 }}
       animate={{ scale: 1, opacity: 1 }}
-      className={`inline-flex items-center gap-1.5 rounded-full border backdrop-blur-md shadow-sm ${config.bg} ${config.border} ${config.shadow} ${sizeClasses[size]} transition-all hover:scale-105 cursor-help group relative`}
+      transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18, ease: 'easeOut' }}
+      whileHover={shouldReduceMotion ? undefined : { y: -1 }}
+      className={`inline-flex items-center gap-1.5 rounded-full border backdrop-blur-md shadow-sm ${config.bg} ${config.border} ${config.shadow} ${sizeClasses[size]} transition-all cursor-help group relative`}
     >
       <Icon size={iconSizes[size]} className={`${config.color} shrink-0`} />
       {showLabel && (

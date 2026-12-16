@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { Megaphone, MessageSquare, Plus } from 'lucide-react';
 import Sidebar from '../components/layout/Sidebar';
 import PageHeader from '../components/layout/PageHeader';
@@ -11,6 +11,7 @@ import api from '../services/api';
 import { useSocket } from '../context/SocketContext';
 
 export default function Chat() {
+  const shouldReduceMotion = useReducedMotion();
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const { socket } = useSocket();
@@ -231,15 +232,22 @@ export default function Chat() {
           <div className="w-full h-[calc(100vh-190px)] min-h-[500px] bg-white dark:bg-[#111118] border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden flex shadow-2xl text-slate-900 dark:text-white transition-colors">
 
         {/* Toast Notification */}
+        <AnimatePresence>
         {notification && (
-          <div className={`fixed top-4 right-6 z-50 px-5 py-3 rounded-2xl text-sm font-medium shadow-xl border backdrop-blur-md ${
+          <motion.div
+            initial={shouldReduceMotion ? false : { opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
+            transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.16 }}
+            className={`fixed top-4 right-6 z-50 px-5 py-3 rounded-2xl text-sm font-medium shadow-xl border backdrop-blur-md ${
             notification.type === 'success'
               ? 'bg-eucalyptus-950/80 border-eucalyptus-500/40 text-eucalyptus-300'
               : 'bg-soot-950/80 border-soot-500/40 text-soot-300'
           }`}>
             {notification.msg}
-          </div>
+          </motion.div>
         )}
+        </AnimatePresence>
 
         {/* MIDDLE PANEL: List View (Hidden when Academic Board is active) */}
         {activeTab !== 'academic' && (
@@ -431,8 +439,9 @@ export default function Chat() {
           ) : isCreatingBroadcast ? (
              <div className="w-full h-full flex flex-col items-center justify-center p-8 bg-slate-50 dark:bg-[#09090e]">
                 <motion.div
-                  initial={{ scale: 0.95, opacity: 0 }}
+                  initial={shouldReduceMotion ? false : { scale: 0.98, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
+                  transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18 }}
                   className="max-w-2xl w-full text-center"
                 >
                    <div className="w-20 h-20 bg-gradient-to-br from-primary-500/20 to-primary-700/20 border border-primary-500/30 rounded-3xl flex items-center justify-center mx-auto mb-6 text-primary-600 dark:text-primary-300 shadow-xl shadow-primary-500/10">
@@ -468,8 +477,9 @@ export default function Chat() {
              /* SCENARIO 2: Viewing an Announcement */
              <div className="w-full h-full flex flex-col items-center justify-center p-8 bg-slate-50 dark:bg-[#09090e]">
                 <motion.div
-                  initial={{ y: 20, opacity: 0 }}
+                  initial={shouldReduceMotion ? false : { y: 8, opacity: 0 }}
                   animate={{ y: 0, opacity: 1 }}
+                  transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18 }}
                   className="max-w-2xl w-full"
                 >
                    <div className="glass-card-brand rounded-3xl overflow-hidden border border-white/10 shadow-2xl">

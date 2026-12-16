@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { AlertTriangle, Bookmark, Check, Compass, Lightbulb, MapPin, Megaphone, MessageCircle, RefreshCw, Search, Send, ShieldAlert, ThumbsUp, X } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import api from '../services/api';
 import useAuth from '../hooks/useAuth';
 import { useSocket } from '../context/SocketContext';
-import Sidebar from '../components/layout/Sidebar';
-import Navbar from '../components/layout/Navbar';
+import AppShell from '../components/layout/AppShell';
 import PageHeader from '../components/layout/PageHeader';
-import Footer from '../components/layout/Footer';
 
 const CATEGORIES = [
   { value: 'study_groups', label: 'Study Groups' },
@@ -24,6 +23,7 @@ const REACTIONS = [
 const CATEGORY_LABELS = Object.fromEntries(CATEGORIES.map(category => [category.value, category.label]));
 
 function NoticeCard({ post, userId, isStudent, isFaculty, clusterCount, onRefresh }) {
+  const shouldReduceMotion = useReducedMotion();
   const [appealReason, setAppealReason] = useState('');
   const [reviewNote, setReviewNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -109,7 +109,13 @@ function NoticeCard({ post, userId, isStudent, isFaculty, clusterCount, onRefres
   };
 
   return (
-    <article className="overflow-hidden rounded-2xl glass-card p-5 sm:p-6 transition-all hover:border-primary-500/30 hover:shadow-brand">
+    <motion.article
+      initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
+      transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18 }}
+      className="overflow-hidden rounded-2xl glass-card p-5 sm:p-6 transition-all hover:border-primary-500/30 hover:shadow-brand"
+    >
       <div className="space-y-4">
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -171,7 +177,7 @@ function NoticeCard({ post, userId, isStudent, isFaculty, clusterCount, onRefres
           </footer>
         )}
       </div>
-    </article>
+    </motion.article>
   );
 }
 
@@ -212,6 +218,7 @@ NoticeCard.propTypes = {
 };
 
 const NoticeBoard = () => {
+  const shouldReduceMotion = useReducedMotion();
   const { user } = useAuth();
   const { socket } = useSocket();
   const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
@@ -303,10 +310,7 @@ const NoticeBoard = () => {
   ];
 
   return (
-    <>
-      {isAdmin ? <Navbar /> : <Sidebar />}
-      <main className={`min-h-screen px-4 pb-16 sm:px-6 lg:px-8 bg-[#F2EFE2] dark:bg-[#1D2324] transition-colors ${isAdmin ? 'pt-24' : 'ml-16 pt-6 sm:ml-64'}`}>
-      <div className="mx-auto max-w-5xl w-full space-y-7">
+    <AppShell variant="auto" isAdmin={isAdmin} maxWidth="max-w-5xl" contentClassName="space-y-7">
         {/* PAGE HEADER (standardized) */}
         <PageHeader
           tone="light"
@@ -331,19 +335,36 @@ const NoticeBoard = () => {
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`whitespace-nowrap px-4 py-2.5 rounded-xl text-xs font-bold transition-all ${
+              className={`relative isolate whitespace-nowrap px-4 py-2.5 rounded-xl text-xs font-bold transition-colors ${
                 tab === item.id
-                  ? 'btn-primary text-white shadow-md shadow-primary-700/20'
+                  ? 'text-white'
                   : 'text-slate-500 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
               }`}
             >
+              {tab === item.id && (
+                <motion.span
+                  layoutId="notice-tab-indicator"
+                  aria-hidden="true"
+                  transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18, ease: 'easeOut' }}
+                  className="absolute inset-0 -z-10 rounded-xl bg-gradient-to-r from-primary-500 to-primary-700 shadow-sm"
+                />
+              )}
               {item.label}
             </button>
           ))}
         </nav>
 
+        <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={tab}
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
+          transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.16 }}
+          className="space-y-6"
+        >
         {tab === 'feed' && (
-          <div className="flex flex-wrap gap-2.5 glass-card p-3 rounded-2xl border border-white/10">
+          <div className="flex flex-wrap gap-2.5 glass-card p-4 rounded-2xl border border-white/10 sm:p-5">
             <div className="relative min-w-[220px] flex-1">
               <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
               <input
@@ -462,10 +483,10 @@ const NoticeBoard = () => {
             })}</div>
           ) : <div className="rounded-xl border border-surface-200 p-12 text-center text-surface-500 dark:border-surface-800">No posts in this view.</div>
         ) : null}
-            </div>
-          </main>
-            <Footer />
-          </>
-        );
-      };
-      export default NoticeBoard;
+        </motion.div>
+        </AnimatePresence>
+    </AppShell>
+  );
+};
+
+export default NoticeBoard;

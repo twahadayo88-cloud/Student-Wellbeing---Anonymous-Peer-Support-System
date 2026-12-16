@@ -13,11 +13,9 @@ import {
   Users,
 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { ThemeContext } from '../context/ThemeContext';
-import Footer from '../components/layout/Footer';
-import Navbar from '../components/layout/Navbar';
-import Sidebar from '../components/layout/Sidebar';
+import AppShell from '../components/layout/AppShell';
 import PageHeader from '../components/layout/PageHeader';
 import useAuth from '../hooks/useAuth';
 import api from '../services/api';
@@ -34,16 +32,17 @@ import ChatRequestsCenter from '../components/dashboard/ChatRequestsCenter';
 const dicebearUrl = (seed) =>
   `https://api.dicebear.com/7.x/notionists/svg?seed=${encodeURIComponent(seed || 'peer')}&backgroundColor=transparent`;
 
-const fadeUp = (delay = 0) => ({
-  initial: { opacity: 0, y: 20 },
+const fadeUp = (delay = 0, shouldReduceMotion = false) => ({
+  initial: shouldReduceMotion ? false : { opacity: 0, y: 20 },
   animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.5, delay, ease: [0.22, 1, 0.36, 1] },
+  transition: shouldReduceMotion ? { duration: 0 } : { duration: 0.5, delay, ease: [0.22, 1, 0.36, 1] },
 });
 
 export default function Dashboard() {
   const { user } = useAuth();
   const { socket, isConnected, connError } = useSocket();
   const { isDark, toggleTheme } = useContext(ThemeContext);
+  const shouldReduceMotion = useReducedMotion();
   const [searchParams] = useSearchParams();
 
   const [conversations, setConversations] = useState([]);
@@ -163,39 +162,30 @@ export default function Dashboard() {
   // --- Faculty Dashboard View ---------------------------------------
   if (user?.role === 'faculty') {
     return (
-      <>
-        <Sidebar />
-        <main className="ml-16 min-h-screen bg-[#F2EFE2] pb-12 pt-4 dark:bg-[#1D2324] sm:ml-64 sm:pt-6">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <FacultyDashboard user={user} />
-          </div>
-        </main>
-        <div className="ml-16 sm:ml-64">
-          <Footer />
-        </div>
-      </>
+      <AppShell variant="sidebar" maxWidth="max-w-7xl">
+        <FacultyDashboard user={user} />
+      </AppShell>
     );
   }
 
   // --- Loading / Disconnect State ------------------------------------
   if (!isConnected && !socketReady) {
     return (
-      <>
-        {user?.role !== 'student' ? <Navbar /> : <Sidebar />}
-        <main className={`min-h-screen pt-20 flex items-center justify-center bg-[#F2EFE2] dark:bg-[#1D2324] ${user?.role === 'student' ? 'ml-16 sm:ml-64' : ''}`}>
-          <div className="text-center space-y-4">
+      <AppShell
+        variant="auto"
+        isAdmin={user?.role === 'admin' || user?.role === 'super_admin'}
+        maxWidth="max-w-7xl"
+        className="flex min-h-[calc(100vh-10rem)] items-center justify-center"
+      >
+        <div className="text-center space-y-4">
             <div className="w-14 h-14 rounded-full mx-auto"
               style={{ border: '3px solid transparent', borderTopColor: '#6c7a89', animation: 'spin 0.8s linear infinite' }} />
             <p className="text-slate-600 dark:text-slate-400 font-semibold">
               {connError ? 'Connection lost — Reconnecting...' : 'Connecting to PeerBridge...'}
             </p>
             {connError && <p className="text-xs text-soot-600">{connError}</p>}
-          </div>
-        </main>
-        <div className={user?.role === 'student' ? 'ml-16 sm:ml-64' : ''}>
-          <Footer />
         </div>
-      </>
+      </AppShell>
     );
   }
 
@@ -221,13 +211,16 @@ export default function Dashboard() {
 
   return (
     <>
-      {user?.role !== 'student' && <Navbar />}
-      {user?.role === 'student' && <Sidebar incomingCount={sidebarRequestCount} />}
-      <main className={`min-h-screen pb-16 bg-[#F2EFE2] dark:bg-[#1D2324] ${user?.role === 'student' ? 'ml-16 pt-4 sm:ml-64 sm:pt-6' : 'pt-20'}`}>
-        <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
+      <AppShell
+        variant="auto"
+        isAdmin={user?.role === 'admin' || user?.role === 'super_admin'}
+        maxWidth="max-w-6xl"
+        incomingCount={sidebarRequestCount}
+        className="pb-8"
+      >
 
           {/* PAGE HEADER (standardized) */}
-          {!isRequestsView && <motion.div {...fadeUp(0)}>
+          {!isRequestsView && <motion.div {...fadeUp(0, shouldReduceMotion)}>
             <PageHeader
               title={<>Welcome back, <span className="brand-text">{myProfile?.anonymous_id?.split('#')[0] || 'Peer'}</span></>}
               subtitle="Trust-Based Secure Dashboard"
@@ -261,7 +254,7 @@ export default function Dashboard() {
           <>
           {/* --- Redesigned Student Hero + Integrated Bento Metrics --- */}
           <motion.div
-            {...fadeUp(0.1)}
+            {...fadeUp(0.1, shouldReduceMotion)}
             className="relative mx-auto mb-6 w-full max-w-6xl overflow-hidden rounded-2xl border border-[#98AA9D]/35 bg-[#FAF8F2]/95 p-4 shadow-sm dark:border-[#98AA9D]/20 dark:bg-[#2D3536]/95 md:p-5"
           >
             <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-primary-500/15 blur-3xl" />
@@ -322,10 +315,10 @@ export default function Dashboard() {
             {/* Bottom Row — Compact, Attractive Stat Pills */}
             <div className="relative z-10 mt-6 grid grid-cols-2 gap-3 border-t border-primary-200/70 pt-4 dark:border-white/10 lg:grid-cols-4">
               <motion.div
-                initial={{ opacity: 0, y: 10 }}
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.35, delay: 0.12 }}
-                whileHover={{ y: -3, scale: 1.02 }}
+                transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.35, delay: 0.12 }}
+                whileHover={shouldReduceMotion ? undefined : { y: -3, scale: 1.02 }}
               >
                 <Link
                   to="/chat"
@@ -342,10 +335,10 @@ export default function Dashboard() {
               </motion.div>
 
               <motion.div
-                initial={{ opacity: 0, y: 10 }}
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.35, delay: 0.18 }}
-                whileHover={{ y: -3, scale: 1.02 }}
+                transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.35, delay: 0.18 }}
+                whileHover={shouldReduceMotion ? undefined : { y: -3, scale: 1.02 }}
                 className="stat-card flex items-center gap-3 rounded-2xl px-3.5 py-2.5"
               >
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-500/15 text-accent-600 dark:text-accent-400">
@@ -358,10 +351,10 @@ export default function Dashboard() {
               </motion.div>
 
               <motion.div
-                initial={{ opacity: 0, y: 10 }}
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.35, delay: 0.24 }}
-                whileHover={{ y: -3, scale: 1.02 }}
+                transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.35, delay: 0.24 }}
+                whileHover={shouldReduceMotion ? undefined : { y: -3, scale: 1.02 }}
               >
                 <Link
                   to="/dashboard?view=requests"
@@ -378,10 +371,10 @@ export default function Dashboard() {
               </motion.div>
 
               <motion.div
-                initial={{ opacity: 0, y: 10 }}
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.35, delay: 0.3 }}
-                whileHover={{ y: -3, scale: 1.02 }}
+                transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.35, delay: 0.3 }}
+                whileHover={shouldReduceMotion ? undefined : { y: -3, scale: 1.02 }}
               >
                 <Link
                   to="/leaderboard"
@@ -409,7 +402,7 @@ export default function Dashboard() {
           {/* --- Recommended Peers (Full Width) --- */}
           <div className="space-y-6">
             <div>
-              <motion.section {...fadeUp(0.2)}>
+              <motion.section {...fadeUp(0.2, shouldReduceMotion)}>
                 <div className="w-full space-y-5 pt-1">
                   {/* Section Heading + Live Filter Bar */}
                   <div className="flex flex-col justify-between gap-3 border-b border-slate-200 pb-3 dark:border-white/10 sm:flex-row sm:items-center">
@@ -465,10 +458,10 @@ export default function Dashboard() {
                       {filteredRecommendations.map((peer, idx) => (
                         <motion.div
                           key={peer.anonymous_id}
-                          initial={{ opacity: 0, y: 14, scale: 0.98 }}
+                          initial={shouldReduceMotion ? false : { opacity: 0, y: 14, scale: 0.98 }}
                           animate={{ opacity: 1, y: 0, scale: 1 }}
-                          whileHover={{ y: -4 }}
-                          transition={{ duration: 0.3, delay: Math.min(idx * 0.05, 0.3) }}
+                          whileHover={shouldReduceMotion ? undefined : { y: -4 }}
+                          transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.3, delay: Math.min(idx * 0.05, 0.3) }}
                           className="w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition duration-300 group hover:border-primary-300 hover:shadow-lg hover:shadow-primary-700/10 dark:border-white/10 dark:bg-[#111827] dark:shadow-xl dark:hover:border-primary-500/40"
                         >
                           {/* Card Top Header */}
@@ -549,7 +542,7 @@ export default function Dashboard() {
           </div>
 
           {/* --- Quick Actions Strip (kept hidden for student since shortcuts are in right rail) --- */}
-          {false && user?.role !== 'student' && <motion.div {...fadeUp(0.5)} className="mt-8 grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {false && user?.role !== 'student' && <motion.div {...fadeUp(0.5, shouldReduceMotion)} className="mt-8 grid grid-cols-2 sm:grid-cols-4 gap-3">
             {[
               { to: '/chat', label: 'Messages', icon: 'ðŸ’¬', color: 'from-primary-500/10 to-primary-700/10', border: 'rgba(108,122,137,0.15)' },
               { to: '/academic', label: 'Academic Board', icon: 'ðŸŽ“', color: 'from-primary-500/10 to-primary-700/10', border: 'rgba(108,122,137,0.15)' },
@@ -566,11 +559,7 @@ export default function Dashboard() {
           </motion.div>}
           </>
           )}
-        </div>
-      </main>
-      <div className={user?.role === 'student' ? 'ml-16 sm:ml-64' : ''}>
-        <Footer />
-      </div>
+      </AppShell>
 
       <OnboardingModal
         isOpen={showOnboarding}
@@ -582,25 +571,32 @@ export default function Dashboard() {
         anonymousId={myProfile?.anonymous_id}
       />
 
-      {selectedPeerForRequest && (
-        <ChatRequestModal
-          isOpen={!!selectedPeerForRequest}
-          onClose={() => setSelectedPeerForRequest(null)}
-          peer={selectedPeerForRequest}
-          onSuccess={() => {
-            api.get('/chat/pending').then(r => {
-              if (r.data.success) setPendingRequests(r.data.data);
-            });
-          }}
-        />
-      )}
+      <ChatRequestModal
+        isOpen={!!selectedPeerForRequest}
+        onClose={() => setSelectedPeerForRequest(null)}
+        peer={selectedPeerForRequest}
+        onSuccess={() => {
+          api.get('/chat/pending').then(r => {
+            if (r.data.success) setPendingRequests(r.data.data);
+          });
+        }}
+      />
 
+      <AnimatePresence initial={false}>
       {selectedPeerForDetails && (
-        <div
+        <motion.div
+          initial={shouldReduceMotion ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={shouldReduceMotion ? undefined : { opacity: 0 }}
+          transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18 }}
           className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
           onClick={() => setSelectedPeerForDetails(null)}
         >
-          <section
+          <motion.section
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 12, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={shouldReduceMotion ? undefined : { opacity: 0, y: 8, scale: 0.98 }}
+            transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.2 }}
             role="dialog"
             aria-modal="true"
             aria-labelledby="peer-badge-details-title"
@@ -653,9 +649,10 @@ export default function Dashboard() {
             >
               Send Chat Request
             </button>
-          </section>
-        </div>
+          </motion.section>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {activePeer && (

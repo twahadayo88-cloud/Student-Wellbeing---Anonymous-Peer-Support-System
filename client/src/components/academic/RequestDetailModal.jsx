@@ -1,9 +1,10 @@
 import React from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { X, Clock, Book, AlertCircle, MessageSquare, Shield, GraduationCap } from 'lucide-react';
 import BadgeDisplay from '../trust/BadgeDisplay';
 
 const RequestDetailModal = ({ isOpen, onClose, request, onOfferHelp, isHelper }) => {
+  const shouldReduceMotion = useReducedMotion();
   if (!request) return null;
 
   const urgencyColors = {
@@ -18,21 +19,29 @@ const RequestDetailModal = ({ isOpen, onClose, request, onOfferHelp, isHelper })
     : null;
 
   return (
-    <AnimatePresence>
+    <AnimatePresence initial={false}>
       {isOpen && (
-        <div className="modal-overlay flex items-center justify-center p-4">
+        <motion.div
+          initial={shouldReduceMotion ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={shouldReduceMotion ? undefined : { opacity: 0 }}
+          transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.16 }}
+          className="modal-overlay flex items-center justify-center p-4"
+        >
           <motion.div
-            initial={{ opacity: 0 }}
+            initial={shouldReduceMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            exit={shouldReduceMotion ? undefined : { opacity: 0 }}
+            transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.16 }}
             onClick={onClose}
             className="absolute inset-0 bg-black/60 backdrop-blur-md"
           />
           
           <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 15 }}
+            initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.985, y: 8 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 15 }}
+            exit={shouldReduceMotion ? undefined : { opacity: 0, scale: 0.99, y: 4 }}
+            transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18, ease: 'easeOut' }}
             className="relative w-full max-w-lg glass-card-brand rounded-3xl shadow-2xl overflow-hidden border border-white/10 z-10"
             onClick={(e) => e.stopPropagation()}
           >
@@ -144,7 +153,7 @@ const RequestDetailModal = ({ isOpen, onClose, request, onOfferHelp, isHelper })
               </div>
             </div>
           </motion.div>
-        </div>
+        </motion.div>
       )}
     </AnimatePresence>
   );

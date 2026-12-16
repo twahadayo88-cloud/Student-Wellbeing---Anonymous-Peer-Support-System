@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import api from '../../services/api';
 
 export default function ChatRequestModal({ isOpen, onClose, peer, onSuccess }) {
+  const shouldReduceMotion = useReducedMotion();
   const [subject, setSubject] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -36,19 +37,28 @@ export default function ChatRequestModal({ isOpen, onClose, peer, onSuccess }) {
     }
   };
 
-  if (!isOpen) return null;
-
   const dicebearUrl = targetId
     ? `https://api.dicebear.com/7.x/notionists/svg?seed=${encodeURIComponent(targetId)}&backgroundColor=transparent`
     : null;
 
   return (
-    <div className="modal-overlay flex items-center justify-center p-4">
-      <motion.div
-        initial={{ scale: 0.95, opacity: 0, y: 10 }}
-        animate={{ scale: 1, opacity: 1, y: 0 }}
-        className="w-full max-w-md glass-card-brand rounded-2xl shadow-2xl overflow-hidden p-6 sm:p-7 relative border border-white/10"
-      >
+    <AnimatePresence initial={false}>
+      {isOpen && (
+        <motion.div
+          key="chat-request-modal"
+          initial={shouldReduceMotion ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={shouldReduceMotion ? undefined : { opacity: 0 }}
+          transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.16 }}
+          className="modal-overlay flex items-center justify-center p-4"
+        >
+        <motion.div
+          initial={shouldReduceMotion ? false : { scale: 0.98, opacity: 0, y: 8 }}
+          animate={{ scale: 1, opacity: 1, y: 0 }}
+          exit={shouldReduceMotion ? undefined : { scale: 0.99, opacity: 0, y: 4 }}
+          transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18, ease: 'easeOut' }}
+          className="w-full max-w-md glass-card-brand rounded-2xl shadow-2xl overflow-hidden p-6 sm:p-7 relative border border-white/10"
+        >
         <div className="flex items-center gap-3 mb-4">
           <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-eucalyptus-500/20 to-mist-500/20 border border-eucalyptus-500/30 flex items-center justify-center overflow-hidden shrink-0">
             {dicebearUrl ? (
@@ -111,7 +121,9 @@ export default function ChatRequestModal({ isOpen, onClose, peer, onSuccess }) {
             </button>
           </div>
         </form>
-      </motion.div>
-    </div>
+        </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

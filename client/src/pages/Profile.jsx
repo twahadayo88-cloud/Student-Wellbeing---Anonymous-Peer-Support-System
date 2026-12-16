@@ -1,9 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X, UserRound, GraduationCap, ShieldCheck, Trash2, Save, LogOut } from 'lucide-react';
-import { motion } from 'framer-motion';
-import Sidebar from '../components/layout/Sidebar';
-import Navbar from '../components/layout/Navbar';
+import { motion, useReducedMotion } from 'framer-motion';
+import AppShell from '../components/layout/AppShell';
 import PageHeader from '../components/layout/PageHeader';
 import useAuth from '../hooks/useAuth';
 import api from '../services/api';
@@ -11,6 +10,7 @@ import { useSocket } from '../context/SocketContext';
 import BadgeDisplay from '../components/trust/BadgeDisplay';
 
 export default function Profile() {
+  const shouldReduceMotion = useReducedMotion();
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const { socket, isConnected, connError } = useSocket();
@@ -195,17 +195,15 @@ export default function Profile() {
   };
 
   const fadeUp = (delay = 0) => ({
-    initial: { opacity: 0, y: 20 },
+    initial: shouldReduceMotion ? false : { opacity: 0, y: 20 },
     animate: { opacity: 1, y: 0 },
-    transition: { duration: 0.45, delay },
+    transition: shouldReduceMotion ? { duration: 0 } : { duration: 0.3, delay },
   });
 
   // ─── Graceful Disconnect Fallback ──────────────────────────────────
   if (loading) {
     return (
-      <>
-        {usesSidebar ? <Sidebar /> : <Navbar />}
-        <main className={`flex min-h-screen items-center justify-center bg-[#F2EFE2] dark:bg-[#1D2324] ${usesSidebar ? 'ml-16 sm:ml-64' : 'pt-20'}`}>
+      <AppShell variant={usesSidebar ? 'sidebar' : 'navbar'} showFooter={false} contentClassName="flex min-h-[50vh] items-center justify-center">
           <div className="text-center space-y-4">
             <div className="w-10 h-10 rounded-full border-4 border-pink-500 border-t-transparent animate-spin mx-auto" />
             <p className="text-slate-500 dark:text-slate-400">
@@ -214,16 +212,12 @@ export default function Profile() {
                 : 'Loading your profile...'}
             </p>
           </div>
-        </main>
-      </>
+      </AppShell>
     );
   }
 
   return (
-    <>
-      {usesSidebar ? <Sidebar /> : <Navbar />}
-      <main className={`min-h-screen bg-[#F2EFE2] pb-16 dark:bg-[#1D2324] ${usesSidebar ? 'ml-16 pt-4 sm:ml-64 sm:pt-6' : 'pt-20'}`}>
-        <div className="max-w-5xl mx-auto w-full px-4 sm:px-6">
+    <AppShell variant={usesSidebar ? 'sidebar' : 'navbar'} showFooter={false} maxWidth="max-w-5xl">
           <motion.div {...fadeUp()}>
             <PageHeader
               title={<>My <span className="brand-text">Profile</span></>}
@@ -470,8 +464,6 @@ export default function Profile() {
               )}
             </motion.section>
           )}
-        </div>
-      </main>
-    </>
+    </AppShell>
   );
 }

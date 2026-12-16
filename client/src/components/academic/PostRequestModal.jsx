@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { X, Send, AlertTriangle, ShieldCheck } from 'lucide-react';
 
 const PostRequestModal = ({ isOpen, onClose, onSubmit }) => {
+  const shouldReduceMotion = useReducedMotion();
   const [formData, setFormData] = useState({
     title: '',
     subject: '',
@@ -30,14 +31,21 @@ const PostRequestModal = ({ isOpen, onClose, onSubmit }) => {
     }
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div className="modal-overlay flex items-center justify-center p-4">
+    <AnimatePresence initial={false}>
+    {isOpen && (
+    <motion.div
+      initial={shouldReduceMotion ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={shouldReduceMotion ? undefined : { opacity: 0 }}
+      transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.16 }}
+      className="modal-overlay flex items-center justify-center p-4"
+    >
       <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 10 }}
+        initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.985, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95 }}
+        exit={shouldReduceMotion ? undefined : { opacity: 0, scale: 0.99, y: 4 }}
+        transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18, ease: 'easeOut' }}
         className="bg-[var(--canvas-card)] rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border border-[var(--border-subtle)]"
       >
         <div
@@ -146,7 +154,9 @@ const PostRequestModal = ({ isOpen, onClose, onSubmit }) => {
           </div>
         </form>
       </motion.div>
-    </div>
+    </motion.div>
+    )}
+    </AnimatePresence>
   );
 };
 

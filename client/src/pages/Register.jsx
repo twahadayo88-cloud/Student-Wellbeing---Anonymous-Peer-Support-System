@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Eye, EyeOff } from 'lucide-react';
 import Navbar from '../components/layout/Navbar';
 import api from '../services/api';
@@ -9,6 +9,7 @@ import api from '../services/api';
  * Register Page — user registration form.
  */
 export default function Register() {
+  const shouldReduceMotion = useReducedMotion();
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
     email: '',
@@ -94,9 +95,9 @@ export default function Register() {
         </div>
 
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
+          transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.45 }}
           className="relative w-full max-w-md z-10"
         >
           <div className="glass-card-brand p-8 sm:p-10 shadow-2xl relative overflow-hidden">
@@ -115,10 +116,13 @@ export default function Register() {
               </p>
             </div>
 
+            <AnimatePresence initial={false}>
             {error && (
               <motion.div
-                initial={{ opacity: 0, scale: 0.95 }}
+                initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.98, y: -4 }}
                 animate={{ opacity: 1, scale: 1 }}
+                exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
+                transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18 }}
                 className="mb-5 p-3.5 bg-soot-500/15 text-soot-300 rounded-xl text-xs border border-soot-400/40 font-medium"
               >
                 {error}
@@ -127,15 +131,18 @@ export default function Register() {
             
             {success && (
               <motion.div
-                initial={{ opacity: 0, scale: 0.95 }}
+                initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.98, y: -4 }}
                 animate={{ opacity: 1, scale: 1 }}
+                exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
+                transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18 }}
                 className="mb-5 p-3.5 bg-eucalyptus-500/15 text-eucalyptus-300 rounded-xl text-xs border border-eucalyptus-400/40 font-medium"
               >
                 Registration successful! Redirecting to sign in...
               </motion.div>
             )}
+            </AnimatePresence>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} className="space-y-5">
               <div>
                 <label htmlFor="register-email" className="block text-xs font-semibold text-slate-200 uppercase tracking-wider mb-1.5">
                   University Email

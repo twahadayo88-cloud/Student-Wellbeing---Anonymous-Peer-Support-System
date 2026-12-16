@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Star } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import api from '../../services/api';
 
 export default function FeedbackModal({ isOpen, onClose, peerAnonymousId, conversationId }) {
+  const shouldReduceMotion = useReducedMotion();
   const [rating, setRating] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -30,17 +31,25 @@ export default function FeedbackModal({ isOpen, onClose, peerAnonymousId, conver
     }
   };
 
-  if (!isOpen) return null;
-
   const dicebearUrl = peerAnonymousId
     ? `https://api.dicebear.com/7.x/notionists/svg?seed=${encodeURIComponent(peerAnonymousId)}&backgroundColor=transparent`
     : null;
 
   return (
-    <div className="modal-overlay flex items-center justify-center p-4">
+    <AnimatePresence initial={false}>
+    {isOpen && (
+    <motion.div
+      initial={shouldReduceMotion ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={shouldReduceMotion ? undefined : { opacity: 0 }}
+      transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.16 }}
+      className="modal-overlay flex items-center justify-center p-4"
+    >
       <motion.div
-        initial={{ scale: 0.95, opacity: 0, y: 10 }}
+        initial={shouldReduceMotion ? false : { scale: 0.985, opacity: 0, y: 8 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
+        exit={shouldReduceMotion ? undefined : { scale: 0.99, opacity: 0, y: 4 }}
+        transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18, ease: 'easeOut' }}
         className="w-full max-w-sm glass-card-brand rounded-2xl shadow-2xl overflow-hidden p-6 text-center relative border border-white/10"
       >
         {!submitted ? (
@@ -97,8 +106,10 @@ export default function FeedbackModal({ isOpen, onClose, peerAnonymousId, conver
           </>
         ) : (
           <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
+            initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
+            exit={shouldReduceMotion ? undefined : { opacity: 0 }}
+            transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18 }}
             className="py-6"
           >
             <div className="w-14 h-14 bg-eucalyptus-500/15 border border-eucalyptus-500/30 rounded-2xl flex items-center justify-center mx-auto mb-3 text-eucalyptus-600 shadow-md shadow-eucalyptus-500/20">
@@ -113,6 +124,8 @@ export default function FeedbackModal({ isOpen, onClose, peerAnonymousId, conver
           </motion.div>
         )}
       </motion.div>
-    </div>
+    </motion.div>
+    )}
+    </AnimatePresence>
   );
 }

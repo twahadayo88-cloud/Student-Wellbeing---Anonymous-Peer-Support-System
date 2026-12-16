@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bell, CheckCheck } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import api from '../../services/api';
 import { useSocket } from '../../context/SocketContext';
 
 export default function NotificationBell({ align = 'right' }) {
+  const shouldReduceMotion = useReducedMotion();
   const { socket } = useSocket();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
@@ -82,8 +84,13 @@ export default function NotificationBell({ align = 'right' }) {
         )}
       </button>
 
+      <AnimatePresence initial={false}>
       {open && (
-        <div
+        <motion.div
+          initial={shouldReduceMotion ? false : { opacity: 0, y: -4 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
+          transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.16, ease: 'easeOut' }}
           className={`absolute ${align === 'left' ? 'left-0' : 'right-0'} z-50 mt-2 w-80 max-w-[90vw] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-[#111118]`}
         >
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-white/10">
@@ -105,9 +112,12 @@ export default function NotificationBell({ align = 'right' }) {
               <p className="p-6 text-center text-xs text-slate-400">No notifications yet.</p>
             ) : (
               items.map((item) => (
-                <button
+              <motion.button
                   key={item.id}
                   type="button"
+                initial={shouldReduceMotion ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.14 }}
                   onClick={() => !item.is_read && markRead(item.id)}
                   className={`block w-full px-4 py-3 text-left transition-colors hover:bg-slate-50 dark:hover:bg-white/[0.04] ${
                     item.is_read ? 'opacity-60' : 'bg-primary-50/40 dark:bg-primary-500/[0.06]'
@@ -117,12 +127,13 @@ export default function NotificationBell({ align = 'right' }) {
                   <p className="mt-1 text-[11px] font-mono text-slate-400">
                     {new Date(item.created_at).toLocaleString()}
                   </p>
-                </button>
+                </motion.button>
               ))
             )}
           </div>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import PropTypes from 'prop-types';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { AlertTriangle, ShieldAlert, ChevronDown } from 'lucide-react';
 import api from '../services/api';
 import { toast } from 'react-hot-toast';
 import useAuth from '../hooks/useAuth';
-import Sidebar from '../components/layout/Sidebar';
+import AppShell from '../components/layout/AppShell';
 import PageHeader from '../components/layout/PageHeader';
-import Footer from '../components/layout/Footer';
 
 const CATEGORIES = [
   { value: 'harassment',       label: 'Harassment' },
@@ -147,6 +147,7 @@ SubmitForm.propTypes = { onSubmitted: PropTypes.func.isRequired };
 
 // ─── Student: My Complaints ───────────────────────────────────────────────────
 const MyComplaints = ({ refresh }) => {
+  const shouldReduceMotion = useReducedMotion();
   const [complaints, setComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -165,7 +166,13 @@ const MyComplaints = ({ refresh }) => {
   return (
     <ul className="space-y-3">
       {complaints.map(c => (
-        <li key={c.id} className="rounded-2xl p-4 bg-white dark:bg-[#111118] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white space-y-2">
+        <motion.li
+          key={c.id}
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.16 }}
+          className="rounded-2xl p-4 bg-white dark:bg-[#111118] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white space-y-2"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="text-xs font-mono font-bold text-slate-500 dark:text-surface-400">#{c.id}</span>
@@ -200,7 +207,7 @@ const MyComplaints = ({ refresh }) => {
             <span>Filed {new Date(c.created_at).toLocaleDateString()}</span>
             {c.resolved_at && <span>Closed {new Date(c.resolved_at).toLocaleDateString()}</span>}
           </div>
-        </li>
+        </motion.li>
       ))}
     </ul>
   );
@@ -209,6 +216,7 @@ MyComplaints.propTypes = { refresh: PropTypes.number.isRequired };
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 const Complaints = () => {
+  const shouldReduceMotion = useReducedMotion();
   const { user } = useAuth();
   const [tab, setTab]       = useState('submit');
   const [refresh, setRefresh] = useState(0);
@@ -234,10 +242,7 @@ const Complaints = () => {
   }
 
   return (
-    <>
-      <Sidebar />
-      <div className="min-h-screen bg-[#F2EFE2] dark:bg-[#1D2324] px-4 pt-6 pb-12 ml-16 sm:ml-64 transition-colors">
-      <div className="max-w-2xl mx-auto w-full space-y-7">
+    <AppShell variant="sidebar" maxWidth="max-w-2xl" contentClassName="space-y-7">
         {/* PAGE HEADER (standardized) */}
         <PageHeader
           title={<>Trust &amp; Safety <span className="brand-text">Complaints</span></>}
@@ -261,36 +266,48 @@ const Complaints = () => {
             <button
               key={t.key}
               onClick={() => setTab(t.key)}
-              className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all duration-200
+              className={`relative isolate flex-1 py-2.5 rounded-xl text-xs font-bold transition-colors
                 ${tab === t.key
-                  ? 'btn-primary text-white shadow-md shadow-pink-500/10'
+                  ? 'text-white'
                   : 'text-slate-600 dark:text-surface-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
             >
+              {tab === t.key && (
+                <motion.span
+                  layoutId="complaints-tab-indicator"
+                  aria-hidden="true"
+                  transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18, ease: 'easeOut' }}
+                  className="absolute inset-0 -z-10 rounded-xl bg-gradient-to-r from-primary-500 to-primary-700 shadow-sm"
+                />
+              )}
               {t.label}
             </button>
           ))}
         </div>
 
         {/* Content */}
-        <div className="glass-card-brand rounded-3xl p-6 sm:p-8 bg-white dark:bg-[#111118] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white">
+        <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={tab}
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
+          transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.16 }}
+          className="glass-card-brand rounded-3xl p-6 sm:p-8 bg-white dark:bg-[#111118] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
+        >
           {tab === 'submit' ? (
             <SubmitForm onSubmitted={handleSubmitted} />
           ) : (
             <MyComplaints refresh={refresh} />
           )}
-        </div>
+        </motion.div>
+        </AnimatePresence>
 
         {/* Footer note */}
         <p className="text-center text-xs text-slate-500 dark:text-surface-500 pb-4">
           Complaints are reviewed by designated faculty (Level 1) and escalated to Higher Authority (Level 2) if unresolved.
         </p>
-      </div>
-      </div>
-      <div className="ml-16 sm:ml-64">
-        <Footer />
-      </div>
-    </>
+    </AppShell>
   );
 };
 export default Complaints;

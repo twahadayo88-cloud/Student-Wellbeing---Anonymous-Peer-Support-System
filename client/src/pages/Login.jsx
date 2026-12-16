@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Eye, EyeOff } from 'lucide-react';
 import Navbar from '../components/layout/Navbar';
 import api from '../services/api';
@@ -10,6 +10,7 @@ import useAuth from '../hooks/useAuth';
  * Login Page — premium authentication form with brand design.
  */
 export default function Login() {
+  const shouldReduceMotion = useReducedMotion();
   const navigate = useNavigate();
   const { login } = useAuth();
   const [formData, setFormData] = useState({ email: '', password: '' });
@@ -77,9 +78,9 @@ export default function Login() {
         </div>
 
         <motion.div
-          initial={{ opacity: 0, y: 24, scale: 0.97 }}
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 24, scale: 0.97 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+          transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
           className="relative z-10 w-full max-w-md"
         >
           <div className="glass-card p-8 sm:p-10">
@@ -89,17 +90,20 @@ export default function Login() {
                 style={{ background: 'linear-gradient(135deg, #6c7a89, #596674, #414c57)' }}>
                 PB
               </div>
-              <h1 className="text-2xl font-black text-slate-900 dark:text-white">Welcome back</h1>
+              <h1 className="text-2xl font-black text-slate-900 dark:text-white sm:text-3xl">Welcome back</h1>
               <p className="text-slate-500 dark:text-slate-400 text-sm mt-1.5">
                 Sign in to your PeerBridge account
               </p>
             </div>
 
             {/* Error alert */}
+            <AnimatePresence initial={false}>
             {error && (
               <motion.div
-                initial={{ opacity: 0, y: -8 }}
+                initial={shouldReduceMotion ? false : { opacity: 0, y: -8 }}
                 animate={{ opacity: 1, y: 0 }}
+                exit={shouldReduceMotion ? undefined : { opacity: 0, y: -6 }}
+                transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18 }}
                 className="mb-5 p-3.5 rounded-xl text-sm flex items-center gap-2.5"
                 style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.2)', color: '#ef4444' }}>
                 <svg className="w-4 h-4 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
@@ -108,6 +112,7 @@ export default function Login() {
                 {error}
               </motion.div>
             )}
+            </AnimatePresence>
 
             <form onSubmit={handleSubmit} className="space-y-5">
               {/* Email */}

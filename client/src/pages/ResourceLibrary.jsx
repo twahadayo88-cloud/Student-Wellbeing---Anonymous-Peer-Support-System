@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Bookmark, Check, Download, ExternalLink, FileText, RefreshCw, Search, Star, Upload, X } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import api from '../services/api';
 import useAuth from '../hooks/useAuth';
-import Sidebar from '../components/layout/Sidebar';
+import AppShell from '../components/layout/AppShell';
 import PageHeader from '../components/layout/PageHeader';
-import Footer from '../components/layout/Footer';
 
 const CATEGORIES = ['Lecture Notes', 'Practice', 'Reference', 'Wellbeing', 'Other'];
 const TABS = [
@@ -18,6 +18,7 @@ const TABS = [
 ];
 
 function ResourceCard({ resource, facultyMode, onRefresh }) {
+  const shouldReduceMotion = useReducedMotion();
   const [rating, setRating] = useState(5);
   const [review, setReview] = useState('');
   const [reviewReason, setReviewReason] = useState('');
@@ -89,7 +90,13 @@ function ResourceCard({ resource, facultyMode, onRefresh }) {
   };
 
   return (
-    <article className="glass-card hover:border-pink-500/30 transition-all space-y-4 p-6 hover:shadow-lg hover:shadow-pink-500/5 group border-l-4 border-l-pink-500">
+    <motion.article
+      initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
+      transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18 }}
+      className="glass-card hover:border-primary-500/30 transition-all space-y-4 p-5 sm:p-6 hover:shadow-lg hover:shadow-primary-700/5 group border-l-4 border-l-primary-500"
+    >
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-surface-900 dark:text-white group-hover:text-pink-500 transition-colors">{resource.title}</h2>
@@ -205,11 +212,12 @@ function ResourceCard({ resource, facultyMode, onRefresh }) {
           {reviews && <ul className="space-y-2 pt-2">{reviews.map(entry => <li key={entry.id} className="rounded-xl bg-surface-50 dark:bg-white/5 border border-surface-200 dark:border-white/5 p-3 text-xs"><strong className="font-mono text-pink-500">{entry.reviewer_anonymous_id || 'Peer'} · {entry.rating}/5</strong>{entry.review && <p className="mt-1 text-surface-600 dark:text-surface-300">{entry.review}</p>}</li>)}</ul>}
         </div>
       )}
-    </article>
+    </motion.article>
   );
 }
 
 export default function ResourceLibrary() {
+  const shouldReduceMotion = useReducedMotion();
   const { user } = useAuth();
   const isFaculty = user?.role === 'faculty';
   const [tab, setTab] = useState(isFaculty ? 'review' : 'browse');
@@ -272,10 +280,7 @@ export default function ResourceLibrary() {
   const tabs = isFaculty ? [{ id: 'review', label: 'Approval Queue' }] : TABS;
 
   return (
-    <>
-      <Sidebar />
-      <main className="min-h-screen ml-16 sm:ml-64 px-4 pb-12 pt-6 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-5xl w-full space-y-7">
+    <AppShell variant="sidebar" maxWidth="max-w-5xl" contentClassName="space-y-7">
         {/* PAGE HEADER (standardized) */}
         <PageHeader
           title={<>Resource &amp; <span className="brand-text">Study Library</span></>}
@@ -285,12 +290,29 @@ export default function ResourceLibrary() {
 
         <div className="flex gap-2 overflow-x-auto border-b border-surface-200 dark:border-white/10 pb-2">
           {tabs.map(item => (
-            <button key={item.id} type="button" onClick={() => setTab(item.id)} className={`whitespace-nowrap rounded-xl px-4 py-2 text-xs font-bold transition-all ${tab === item.id ? 'btn-primary text-white shadow-md shadow-pink-500/10' : 'text-surface-500 hover:text-surface-900 dark:hover:text-white hover:bg-surface-100 dark:hover:bg-white/5'}`}>
+            <button key={item.id} type="button" onClick={() => setTab(item.id)} className={`relative isolate whitespace-nowrap rounded-xl px-4 py-2 text-xs font-bold transition-colors ${tab === item.id ? 'text-white' : 'text-surface-500 hover:text-surface-900 dark:hover:text-white hover:bg-surface-100 dark:hover:bg-white/5'}`}>
+              {tab === item.id && (
+                <motion.span
+                  layoutId="resource-tab-indicator"
+                  aria-hidden="true"
+                  transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18, ease: 'easeOut' }}
+                  className="absolute inset-0 -z-10 rounded-xl bg-gradient-to-r from-primary-500 to-primary-700 shadow-sm"
+                />
+              )}
               {item.label}
             </button>
           ))}
         </div>
 
+        <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={tab}
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
+          transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.16 }}
+          className="space-y-6"
+        >
         {tab === 'recommended' && (
           <p className="rounded-xl border border-surface-200 dark:border-white/10 bg-surface-50 dark:bg-white/5 p-3 text-xs text-surface-600 dark:text-surface-400">
             Recommendations are ranked using your subject, semester, resource feedback, and—if mood tracking is enabled—your latest mood. Mood is read through the Mood Tracker service and is not used without consent.
@@ -298,7 +320,7 @@ export default function ResourceLibrary() {
         )}
 
         {!isFaculty && ['browse', 'recommended', 'bookmarks'].includes(tab) && (
-          <form onSubmit={event => { event.preventDefault(); loadResources('browse'); setTab('browse'); }} className="grid grid-cols-1 gap-3 rounded-2xl glass-card p-4 sm:grid-cols-2 lg:grid-cols-5 border border-surface-200/80 dark:border-white/10">
+          <form onSubmit={event => { event.preventDefault(); loadResources('browse'); setTab('browse'); }} className="grid grid-cols-1 gap-3 rounded-2xl glass-card p-5 sm:grid-cols-2 lg:grid-cols-5 border border-surface-200/80 dark:border-white/10">
             <label className="relative lg:col-span-2">
               <Search className="absolute left-3 top-3 h-4 w-4 text-surface-400" />
               <input value={filters.search} onChange={event => setFilters(current => ({ ...current, search: event.target.value }))} placeholder="Search title, description, subject" className="w-full rounded-xl border border-surface-200 dark:border-white/10 bg-white dark:bg-[#09090e] py-2.5 pl-9 pr-3 text-sm text-surface-900 dark:text-white outline-none focus:ring-2 focus:ring-pink-500" />
@@ -337,10 +359,9 @@ export default function ResourceLibrary() {
             )}
           </section>
         )}
-      </div>
-    </main>
-      <Footer />
-    </>
+        </motion.div>
+        </AnimatePresence>
+    </AppShell>
   );
 }
 

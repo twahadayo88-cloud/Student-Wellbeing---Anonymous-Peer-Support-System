@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import Navbar from '../components/layout/Navbar';
 import api from '../services/api';
 
@@ -8,6 +8,7 @@ import api from '../services/api';
  * Forgot Password — Request OTP for password reset.
  */
 export default function ForgotPassword() {
+  const shouldReduceMotion = useReducedMotion();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [error, setError] = useState(null);
@@ -41,9 +42,9 @@ export default function ForgotPassword() {
         <div className="orb orb-purple top-1/2 -right-24 pointer-events-none" />
 
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
+          transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.45 }}
           className="relative w-full max-w-md z-10"
         >
           <div className="glass-card-brand p-8 sm:p-10 shadow-2xl relative overflow-hidden">
@@ -62,15 +63,19 @@ export default function ForgotPassword() {
               </p>
             </div>
 
+            <AnimatePresence initial={false}>
             {error && (
               <motion.div
-                initial={{ opacity: 0, scale: 0.95 }}
+                initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.98, y: -4 }}
                 animate={{ opacity: 1, scale: 1 }}
+                exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
+                transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18 }}
                 className="mb-5 p-3.5 bg-soot-500/10 dark:bg-soot-500/15 text-soot-600 dark:text-soot-400 rounded-xl text-xs border border-soot-500/30 font-medium"
               >
                 {error}
               </motion.div>
             )}
+            </AnimatePresence>
 
             <form onSubmit={handleSubmit} className="space-y-5">
               <div>

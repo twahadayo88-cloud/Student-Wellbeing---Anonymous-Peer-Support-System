@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { 
   Megaphone, 
   Send, 
@@ -19,12 +20,11 @@ import {
 import { toast } from 'react-hot-toast';
 import api from '../services/api';
 import useAuth from '../hooks/useAuth';
-import Sidebar from '../components/layout/Sidebar';
-import Navbar from '../components/layout/Navbar';
+import AppShell from '../components/layout/AppShell';
 import PageHeader from '../components/layout/PageHeader';
-import Footer from '../components/layout/Footer';
 
 export default function Announcements() {
+  const shouldReduceMotion = useReducedMotion();
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
   const isFaculty = user?.role === 'faculty' || user?.role === 'admin' || user?.role === 'super_admin';
@@ -122,10 +122,7 @@ export default function Announcements() {
   const userDepartment = profile?.department;
 
   return (
-    <>
-      {isAdmin ? <Navbar /> : <Sidebar />}
-      <main className={`min-h-screen px-4 pb-16 sm:px-6 lg:px-8 ${isAdmin ? 'pt-24' : 'ml-16 pt-6 sm:ml-64'}`}>
-        <div className="max-w-5xl mx-auto w-full">
+    <AppShell variant="auto" isAdmin={isAdmin} maxWidth="max-w-5xl">
         {/* PAGE HEADER (standardized) */}
         <PageHeader
           title={<>Department <span className="brand-text">Announcements</span></>}
@@ -199,8 +196,16 @@ export default function Announcements() {
         </div>
 
         {/* Create Announcement Form (Faculty Only) */}
+        <AnimatePresence mode="wait" initial={false}>
         {tab === 'create' && isFaculty && (
-          <div className="mb-10 glass-card-brand p-6 sm:p-8">
+          <motion.div
+            key="announcement-form"
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
+            transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18 }}
+            className="mb-10 glass-card-brand p-6 sm:p-8"
+          >
             <div className="flex items-center gap-2.5 mb-5 pb-4 border-b border-surface-200 dark:border-white/10">
               <Megaphone className="w-5 h-5 text-pink-500" />
               <h2 className="text-lg font-bold text-surface-900 dark:text-white">
@@ -282,8 +287,9 @@ export default function Announcements() {
                 </button>
               </div>
             </form>
-          </div>
+          </motion.div>
         )}
+        </AnimatePresence>
 
         {/* Search bar */}
         <div className="mb-6">
@@ -327,11 +333,19 @@ export default function Announcements() {
             )}
           </div>
         ) : (
-          <div className="space-y-4">
+          <motion.div
+            initial={shouldReduceMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18 }}
+            className="space-y-4"
+          >
             {filteredAnnouncements.map((item) => (
-              <div
+              <motion.article
                 key={item.id}
-                className="glass-card p-5 sm:p-6 hover:border-pink-500/40 transition-all border-l-4 border-l-pink-500 hover:shadow-lg hover:shadow-pink-500/5 group"
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18 }}
+                className="glass-card p-5 sm:p-6 hover:border-primary-500/40 transition-all border-l-4 border-l-primary-500 hover:shadow-lg hover:shadow-primary-700/5 group"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -403,13 +417,10 @@ export default function Announcements() {
                   </div>
                   )}
                 </div>
-              </div>
+              </motion.article>
             ))}
-          </div>
+          </motion.div>
         )}
-        </div>
-      </main>
-      <Footer />
-    </>
+    </AppShell>
   );
 }

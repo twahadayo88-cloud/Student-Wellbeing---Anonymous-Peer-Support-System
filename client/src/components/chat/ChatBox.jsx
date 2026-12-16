@@ -1,12 +1,13 @@
 import { useState, useEffect, useRef } from 'react';
 import { Flag, Ban, Check, CheckCheck } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useSocket } from '../../context/SocketContext';
 import useAuth from '../../hooks/useAuth';
 import api from '../../services/api';
 import FeedbackModal from '../modals/FeedbackModal';
 
 export default function ChatBox({ peer, onClose, initialMode = 'chat_only', isInline = false }) {
+  const shouldReduceMotion = useReducedMotion();
   const { user } = useAuth();
   const { socket, isConnected, connError } = useSocket();
   const [messages, setMessages] = useState([]);
@@ -183,9 +184,10 @@ export default function ChatBox({ peer, onClose, initialMode = 'chat_only', isIn
 
   return (
     <motion.div
-      initial={isInline ? { opacity: 0 } : { opacity: 0, y: 20, scale: 0.95 }}
+      initial={shouldReduceMotion ? false : isInline ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.98 }}
       animate={isInline ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
-      exit={isInline ? { opacity: 0 } : { opacity: 0, y: 20, scale: 0.95 }}
+      exit={shouldReduceMotion ? undefined : isInline ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.99 }}
+      transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18, ease: 'easeOut' }}
       className={`flex flex-col overflow-hidden ${
         isInline
           ? 'relative w-full h-full min-w-0 flex-1 bg-slate-50 dark:bg-[#0d0d14]'
@@ -311,9 +313,10 @@ export default function ChatBox({ peer, onClose, initialMode = 'chat_only', isIn
       <AnimatePresence>
         {error && (
           <motion.div
-            initial={{ opacity: 0, y: 10 }}
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
+            exit={shouldReduceMotion ? undefined : { opacity: 0 }}
+            transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.16 }}
             className="bg-soot-500/90 text-white text-xs px-4 py-2 text-center font-medium backdrop-blur-md"
           >
             {error}

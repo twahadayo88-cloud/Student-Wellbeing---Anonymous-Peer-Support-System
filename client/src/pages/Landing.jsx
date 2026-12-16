@@ -1,13 +1,13 @@
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, UserRound, Compass, MessageSquare, BookOpen, HeartPulse, HeartHandshake } from 'lucide-react';
 import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
 
-const fadeUp = (delay = 0) => ({
-  initial: { opacity: 0, y: 32 },
+const fadeUp = (delay = 0, shouldReduceMotion = false) => ({
+  initial: shouldReduceMotion ? false : { opacity: 0, y: 32 },
   animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.6, delay, ease: [0.22, 1, 0.36, 1] },
+  transition: shouldReduceMotion ? { duration: 0 } : { duration: 0.6, delay, ease: [0.22, 1, 0.36, 1] },
 });
 
 const features = [
@@ -90,6 +90,14 @@ const stats = [
  * Landing Page — premium homepage for PeerBridge.
  */
 export default function Landing() {
+  const shouldReduceMotion = useReducedMotion();
+  const reveal = (delay = 0, amount = 0.3) => ({
+    initial: shouldReduceMotion ? false : { opacity: 0, y: 20 },
+    whileInView: { opacity: 1, y: 0 },
+    viewport: { once: true, amount },
+    transition: shouldReduceMotion ? { duration: 0 } : { duration: 0.45, delay },
+  });
+
   return (
     <>
       <Navbar />
@@ -128,7 +136,7 @@ export default function Landing() {
 
         <div className="relative z-10 mx-auto w-full max-w-6xl px-4 py-16 text-center sm:px-6 sm:py-20 lg:px-8">
           {/* Trust badge */}
-          <motion.div {...fadeUp(0)} className="mb-8">
+          <motion.div {...fadeUp(0, shouldReduceMotion)} className="mb-8">
             <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest"
               style={{
                 background: 'rgba(108,122,137,0.1)',
@@ -141,19 +149,19 @@ export default function Landing() {
           </motion.div>
 
           {/* Main headline */}
-          <motion.h1 {...fadeUp(0.1)} className="text-5xl sm:text-6xl lg:text-7xl font-black tracking-tight text-white mb-6 leading-[1.05]">
+          <motion.h1 {...fadeUp(0.1, shouldReduceMotion)} className="text-5xl sm:text-6xl lg:text-7xl font-black tracking-tight text-white mb-6 leading-[1.05]">
             Your safe space for
             <br />
             <span className="brand-text">peer support</span>
           </motion.h1>
 
           {/* Subheading */}
-          <motion.p {...fadeUp(0.2)} className="text-lg sm:text-xl text-slate-200 max-w-2xl mx-auto mb-10 leading-relaxed">
+          <motion.p {...fadeUp(0.2, shouldReduceMotion)} className="text-lg sm:text-xl text-slate-200 max-w-2xl mx-auto mb-10 leading-relaxed">
             Connect anonymously with fellow students. Share your thoughts, seek support, and help others — all within a secure, privacy-first platform built for student wellbeing.
           </motion.p>
 
           {/* CTA buttons */}
-          <motion.div {...fadeUp(0.3)} className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-16">
+          <motion.div {...fadeUp(0.3, shouldReduceMotion)} className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-16">
             <Link to="/register" id="hero-signup" className="btn-primary text-base px-10 py-3.5 rounded-xl">
               Get Started — It&apos;s Free
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -164,7 +172,7 @@ export default function Landing() {
           </motion.div>
 
           {/* Stats strip */}
-          <motion.div {...fadeUp(0.4)} className="flex flex-wrap justify-center gap-x-8 gap-y-5">
+          <motion.div {...fadeUp(0.4, shouldReduceMotion)} className="flex flex-wrap justify-center gap-x-8 gap-y-5">
             {stats.map((stat) => (
               <div key={stat.label} className="flex items-center gap-2">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl border-white/10 bg-white/[0.06] text-pink-300">
@@ -185,10 +193,7 @@ export default function Landing() {
       <section className="bg-white px-4 py-20 dark:bg-[#0d0d14] sm:px-6 lg:px-8">
         <div className="mx-auto max-w-6xl">
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.3 }}
-            transition={{ duration: 0.5 }}
+            {...reveal(0, 0.3)}
             className="mx-auto mb-12 max-w-2xl text-center"
           >
             <span className="mb-3 inline-flex rounded-full border border-mist-300 bg-mist-100 px-3 py-1 text-xs font-bold uppercase tracking-wider text-mist-700 dark:border-mist-500/20 dark:bg-mist-500/10 dark:text-mist-300">
@@ -228,10 +233,7 @@ export default function Landing() {
             ].map((step, index) => (
               <motion.article
                 key={step.number}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.25 }}
-                transition={{ duration: 0.4, delay: index * 0.08 }}
+                {...reveal(index * 0.08, 0.25)}
                 className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-50/80 p-6 dark:border-white/10 dark:bg-white/[0.03] sm:p-7"
               >
                 <div className="mb-8 flex items-center justify-between">
@@ -267,10 +269,7 @@ export default function Landing() {
         <div className="pointer-events-none absolute -right-40 bottom-0 h-96 w-96 rounded-full bg-mist-500/10 blur-3xl" />
         <div className="relative mx-auto max-w-6xl">
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.3 }}
-            transition={{ duration: 0.5 }}
+            {...reveal(0, 0.3)}
             className="mx-auto mb-10 max-w-2xl text-center"
           >
             <span className="mb-3 inline-flex rounded-full border border-pink-200 bg-pink-50 px-3 py-1 text-xs font-bold uppercase tracking-wider text-pink-700 dark:border-pink-500/20 dark:bg-pink-500/10 dark:text-pink-300">
@@ -288,10 +287,7 @@ export default function Landing() {
             {features.map((feature, i) => (
               <motion.article
                 key={feature.title}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.2 }}
-                transition={{ duration: 0.4, delay: (i % 3) * 0.07 }}
+                {...reveal((i % 3) * 0.07, 0.2)}
                 className="glass-card group rounded-2xl p-6 transition-all hover:-translate-y-1 hover:border-pink-300/70 dark:hover:border-pink-500/30"
               >
                 <div className={`mb-5 flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br ${feature.accent} text-white shadow-lg transition-transform duration-300 group-hover:scale-110`}>
@@ -329,10 +325,10 @@ export default function Landing() {
 
         <div className="relative z-10 max-w-3xl mx-auto text-center">
           <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
+            initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.95 }}
             whileInView={{ opacity: 1, scale: 1 }}
             viewport={{ once: true }}
-            transition={{ duration: 0.6 }}
+            transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.5 }}
           >
             <div className="glass-card rounded-3xl border border-white/70 bg-white/90 p-8 shadow-2xl dark:border-white/10 dark:bg-[#111118]/90 sm:p-14">
               <div className="w-14 h-14 rounded-2xl mx-auto mb-6 flex items-center justify-center text-white shadow-brand"

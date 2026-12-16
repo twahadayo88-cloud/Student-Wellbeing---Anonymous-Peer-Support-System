@@ -1,9 +1,10 @@
 import React from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Clock, Book, AlertCircle, CheckCircle, MessageSquare } from 'lucide-react';
 import BadgeDisplay from '../trust/BadgeDisplay';
 
 const RequestCard = ({ request, onOfferHelp, onViewDetail, isHelper }) => {
+  const shouldReduceMotion = useReducedMotion();
   const urgencyBadges = {
     low: 'badge-active',
     medium: 'bg-mist-500/10 text-mist-600 border border-mist-500/20',
@@ -25,11 +26,12 @@ const RequestCard = ({ request, onOfferHelp, onViewDetail, isHelper }) => {
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
+      initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      whileHover={{ y: -4 }}
+      whileHover={shouldReduceMotion ? undefined : { y: -2 }}
+      transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.2, ease: 'easeOut' }}
       onClick={() => onViewDetail(request)}
-      className="glass-card p-6 rounded-2xl hover:border-pink-500/40 hover:shadow-glow-pink transition-all cursor-pointer group flex flex-col justify-between"
+      className="glass-card rounded-2xl p-5 sm:p-6 hover:border-primary-500/40 hover:shadow-brand transition-all cursor-pointer group flex flex-col justify-between"
     >
       <div>
         <div className="flex justify-between items-start mb-3.5">
@@ -48,11 +50,11 @@ const RequestCard = ({ request, onOfferHelp, onViewDetail, isHelper }) => {
           </div>
         </div>
 
-        <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white mb-1.5 line-clamp-1 group-hover:text-pink-500 transition-colors">
+        <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white mb-1.5 line-clamp-1 group-hover:text-primary-700 dark:group-hover:text-primary-300 transition-colors">
           {request.title}
         </h3>
         
-        <div className="flex items-center text-xs text-pink-600 dark:text-pink-400 mb-3 font-semibold">
+        <div className="flex items-center text-xs text-primary-700 dark:text-primary-300 mb-3 font-semibold">
           <Book className="w-3.5 h-3.5 mr-1.5 shrink-0" />
           <span>{request.subject}</span>
         </div>

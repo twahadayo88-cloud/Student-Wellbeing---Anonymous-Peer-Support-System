@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import Sidebar from '../components/layout/Sidebar';
+import AppShell from '../components/layout/AppShell';
 import {
   ShieldCheck,
   Lock,
@@ -71,10 +71,7 @@ const WORKFLOW_STEPS = [
 
 export default function PrivacyPolicy() {
   return (
-    <div className="flex min-h-screen">
-      <Sidebar />
-      <main className="ml-16 sm:ml-64 flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
-        <div className="mx-auto max-w-5xl space-y-6 pb-10">
+    <AppShell variant="sidebar" maxWidth="max-w-5xl" contentClassName="space-y-6">
       {/* Header */}
       <motion.div
         {...fadeUp(0)}
@@ -190,8 +187,6 @@ export default function PrivacyPolicy() {
           </li>
         </ul>
       </motion.div>
-        </div>
-      </main>
-    </div>
+    </AppShell>
   );
 }

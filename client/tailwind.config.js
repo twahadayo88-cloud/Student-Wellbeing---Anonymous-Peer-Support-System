@@ -59,7 +59,7 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Plus Jakarta Sans', 'Inter', 'DM Sans', 'system-ui', 'sans-serif'],
+        sans: ['DM Sans', 'system-ui', 'sans-serif'],
         display: ['Outfit', 'Plus Jakarta Sans', 'system-ui', 'sans-serif'],
         mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
       },
@@ -90,6 +90,9 @@ export default {
           amber: '#B3C9D6',
         },
         primary: mossPalette,
+        // Semantic tokens backed by CSS variables (see src/styles/index.css)
+        canvas: 'var(--bg-canvas)',
+        surfaceToken: 'var(--bg-surface)',
         eucalyptus: eucalyptusPalette,
         mist: mistPalette,
         soot: {

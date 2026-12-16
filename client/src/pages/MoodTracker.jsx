@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import PropTypes from 'prop-types';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   BarChart, Bar, ReferenceLine, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from 'recharts';
@@ -7,9 +8,8 @@ import { Meh, AlertCircle, CheckCircle2, Bell } from 'lucide-react';
 import api from '../services/api';
 import { toast } from 'react-hot-toast';
 import useAuth from '../hooks/useAuth';
-import Sidebar from '../components/layout/Sidebar';
+import AppShell from '../components/layout/AppShell';
 import PageHeader from '../components/layout/PageHeader';
-import Footer from '../components/layout/Footer';
 
 const MOOD_OPTIONS = [
   { score: 1, emoji: '😞', label: 'Very Low',    color: '#2D3536', bg: 'bg-soot-50 dark:bg-soot-900/20',     ring: 'ring-soot-400'    },
@@ -56,6 +56,7 @@ CustomTooltip.propTypes = {
 
 const MoodTracker = () => {
   const { user } = useAuth();
+  const shouldReduceMotion = useReducedMotion();
   const [selected, setSelected] = useState(null);
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -192,10 +193,8 @@ const MoodTracker = () => {
   }
 
   return (
-    <>
-      <Sidebar />
-      <div className="min-h-screen bg-[#F2EFE2] dark:bg-[#1D2324] px-4 pt-6 pb-12 transition-colors relative ml-16 sm:ml-64">
-        <div className="max-w-2xl mx-auto w-full space-y-7 relative z-10">
+    <AppShell variant="sidebar" maxWidth="max-w-2xl" contentClassName="space-y-7">
+        <div className="relative z-10 space-y-7">
 
           {/* PAGE HEADER (standardized) */}
           <PageHeader
@@ -205,8 +204,16 @@ const MoodTracker = () => {
             myId={user?.anonymous_id}
           />
 
+          <AnimatePresence mode="wait" initial={false}>
           {moodConsent === false && (
-            <section className="glass-card rounded-3xl p-6 sm:p-7 space-y-4 border border-white/10 shadow-xl">
+            <motion.section
+              key="mood-consent"
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={shouldReduceMotion ? undefined : { opacity: 0, y: -8 }}
+              transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.22 }}
+              className="glass-card rounded-3xl p-6 sm:p-7 space-y-4 border border-white/10 shadow-xl"
+            >
               <h2 className="text-base font-bold text-slate-900 dark:text-white">Mood tracking is optional</h2>
               <p className="text-sm text-slate-600 dark:text-slate-300">
                 If you opt in, your check-ins are stored under a keyed pseudonymous identifier, not your account ID.
@@ -222,15 +229,31 @@ const MoodTracker = () => {
               >
                 {updatingConsent ? 'Saving…' : 'I consent and want to enable mood tracking'}
               </button>
-            </section>
+            </motion.section>
           )}
 
           {loading && moodConsent === null && (
-            <div className="glass-card rounded-3xl p-8 text-center text-slate-500">Loading mood settings…</div>
+            <motion.div
+              key="mood-loading"
+              initial={shouldReduceMotion ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18 }}
+              className="glass-card rounded-3xl p-8 text-center text-slate-500"
+            >
+              Loading mood settings…
+            </motion.div>
           )}
 
           {moodConsent && (
-            <>
+            <motion.div
+              key="mood-dashboard"
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={shouldReduceMotion ? undefined : { opacity: 0, y: -8 }}
+              transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.24 }}
+              className="space-y-7"
+            >
           {/* Reminder nudge */}
           {reminder?.needsReminder && !checkedInToday && (
             <div role="status" aria-live="polite" className="flex items-center gap-3 bg-mist-500/10 border border-mist-500/20 rounded-2xl px-5 py-4">
@@ -259,7 +282,12 @@ const MoodTracker = () => {
           )}
 
           {/* Check-in card */}
-          <section className="glass-card relative overflow-hidden rounded-3xl border border-primary-200/70 p-6 shadow-xl shadow-slate-900/5 dark:border-white/10 dark:shadow-black/20 sm:p-8">
+          <motion.section
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.3 }}
+            className="glass-card relative overflow-hidden rounded-3xl border border-primary-200/70 p-6 shadow-xl shadow-slate-900/5 dark:border-white/10 dark:shadow-black/20 sm:p-8"
+          >
             <div className="pointer-events-none absolute -right-16 -top-20 h-48 w-48 rounded-full bg-primary-100/70 blur-3xl dark:bg-primary-500/10" />
             <div className="relative space-y-7">
             {checkedInToday ? (
@@ -291,10 +319,10 @@ const MoodTracker = () => {
                         key={opt.score}
                         onClick={() => setSelected(opt.score)}
                         aria-pressed={selected === opt.score}
-                        className={`flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl border p-3 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 last:col-span-2 sm:last:col-span-1
+                        className={`flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl border p-3 ${shouldReduceMotion ? 'transition-none' : 'transition-all duration-200'} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 last:col-span-2 sm:last:col-span-1
                           ${selected === opt.score
-                            ? 'scale-[1.03] border-primary-500 bg-primary-50 shadow-md shadow-primary-500/10 ring-2 ring-primary-500/20 dark:bg-primary-500/15'
-                            : 'border-slate-200 bg-white/80 hover:-translate-y-0.5 hover:border-primary-300 hover:bg-primary-50/60 dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-primary-500/40 dark:hover:bg-primary-500/10'
+                            ? `${shouldReduceMotion ? '' : 'scale-[1.03]'} border-primary-500 bg-primary-50 shadow-md shadow-primary-500/10 ring-2 ring-primary-500/20 dark:bg-primary-500/15`
+                            : `border-slate-200 bg-white/80 ${shouldReduceMotion ? '' : 'hover:-translate-y-0.5'} hover:border-primary-300 hover:bg-primary-50/60 dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-primary-500/40 dark:hover:bg-primary-500/10`
                           }`}
                       >
                         <span className="text-3xl leading-none" aria-hidden="true">{opt.emoji}</span>
@@ -330,10 +358,15 @@ const MoodTracker = () => {
               </>
             )}
             </div>
-          </section>
+          </motion.section>
 
           {/* 7-day Trend Chart */}
-          <div className="glass-card rounded-3xl border border-primary-200/70 p-6 shadow-lg shadow-slate-900/5 dark:border-white/10 dark:shadow-black/20 sm:p-7">
+          <motion.div
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.3, delay: 0.08 }}
+            className="glass-card rounded-3xl border border-primary-200/70 p-6 shadow-lg shadow-slate-900/5 dark:border-white/10 dark:shadow-black/20 sm:p-7"
+          >
             <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
@@ -406,7 +439,8 @@ const MoodTracker = () => {
                       fill="url(#mood-bar-fill)"
                       radius={[8, 8, 0, 0]}
                       barSize={36}
-                      animationDuration={800}
+                      isAnimationActive={!shouldReduceMotion}
+                      animationDuration={shouldReduceMotion ? 0 : 800}
                     />
                   </BarChart>
                 </ResponsiveContainer>
@@ -421,7 +455,7 @@ const MoodTracker = () => {
                 </div>
               ))}
             </div>
-          </div>
+          </motion.div>
 
           {/* Privacy note */}
           <div className="text-center space-y-3 pb-4">
@@ -438,14 +472,12 @@ const MoodTracker = () => {
               Withdraw consent and delete my mood data
             </button>
           </div>
-          </>
+            </motion.div>
           )}
+          </AnimatePresence>
         </div>
-      </div>
-      <div className="ml-16 sm:ml-64">
-        <Footer />
-      </div>
-    </>
-        );
-      };
-      export default MoodTracker;
+    </AppShell>
+  );
+};
+
+export default MoodTracker;

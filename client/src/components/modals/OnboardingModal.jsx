@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { X, ShieldCheck, AlertTriangle, HeartHandshake, GraduationCap, Lock, Check, ArrowRight, ArrowLeft, Sparkles } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import api from '../../services/api';
 
 /**
@@ -8,6 +8,7 @@ import api from '../../services/api';
  * Strictly enforced on first login to ensure maximum anonymity compliance.
  */
 export default function OnboardingModal({ isOpen, onClose, anonymousId }) {
+  const shouldReduceMotion = useReducedMotion();
   const [agreed, setAgreed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [step, setStep] = useState(1);
@@ -77,8 +78,6 @@ export default function OnboardingModal({ isOpen, onClose, anonymousId }) {
     }
   };
 
-  if (!isOpen) return null;
-
   const dicebearUrl = anonymousId
     ? `https://api.dicebear.com/7.x/notionists/svg?seed=${encodeURIComponent(anonymousId)}&backgroundColor=transparent`
     : null;
@@ -89,10 +88,10 @@ export default function OnboardingModal({ isOpen, onClose, anonymousId }) {
         return (
           <motion.div
             key="step1"
-            initial={{ opacity: 0, x: 20 }}
+            initial={shouldReduceMotion ? false : { opacity: 0, x: 16 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
-            transition={{ duration: 0.2 }}
+            exit={shouldReduceMotion ? undefined : { opacity: 0, x: -12 }}
+            transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18 }}
             className="flex flex-col items-center text-center space-y-4"
           >
             <div className="relative">
@@ -183,9 +182,10 @@ export default function OnboardingModal({ isOpen, onClose, anonymousId }) {
         return (
           <motion.div
             key="step2"
-            initial={{ opacity: 0, x: 20 }}
+            initial={shouldReduceMotion ? false : { opacity: 0, x: 16 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
+            exit={shouldReduceMotion ? undefined : { opacity: 0, x: -12 }}
+            transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18 }}
             className="flex flex-col space-y-4"
           >
             <div className="text-center">
@@ -270,9 +270,10 @@ export default function OnboardingModal({ isOpen, onClose, anonymousId }) {
         return (
           <motion.div
             key="step3"
-            initial={{ opacity: 0, x: 20 }}
+            initial={shouldReduceMotion ? false : { opacity: 0, x: 16 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
+            exit={shouldReduceMotion ? undefined : { opacity: 0, x: -12 }}
+            transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18 }}
             className="flex flex-col space-y-5"
           >
             <div className="text-center">
@@ -337,10 +338,20 @@ export default function OnboardingModal({ isOpen, onClose, anonymousId }) {
   };
 
   return (
-    <div className="modal-overlay flex items-center justify-center p-4">
+    <AnimatePresence initial={false}>
+    {isOpen && (
+    <motion.div
+      initial={shouldReduceMotion ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={shouldReduceMotion ? undefined : { opacity: 0 }}
+      transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.16 }}
+      className="modal-overlay flex items-center justify-center p-4"
+    >
       <motion.div
-        initial={{ scale: 0.95, opacity: 0, y: 10 }}
+        initial={shouldReduceMotion ? false : { scale: 0.98, opacity: 0, y: 8 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
+        exit={shouldReduceMotion ? undefined : { scale: 0.99, opacity: 0, y: 4 }}
+        transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18, ease: 'easeOut' }}
         className="w-full max-w-md bg-[var(--canvas-card)] rounded-2xl shadow-2xl overflow-hidden p-6 sm:p-8 relative border border-[var(--border-subtle)]"
       >
         {/* Top Accent Strip */}
@@ -368,10 +379,12 @@ export default function OnboardingModal({ isOpen, onClose, anonymousId }) {
           </div>
         </div>
 
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode="wait" initial={false}>
           {renderStep()}
         </AnimatePresence>
       </motion.div>
-    </div>
+    </motion.div>
+    )}
+    </AnimatePresence>
   );
 }

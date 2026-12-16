@@ -1,10 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { useLocation } from 'react-router-dom';
 import { Plus, Search, Filter, BookOpen, Users, Star, GraduationCap, CheckCircle } from 'lucide-react';
-import Sidebar from '../components/layout/Sidebar';
-import Navbar from '../components/layout/Navbar';
+import AppShell from '../components/layout/AppShell';
 import PageHeader from '../components/layout/PageHeader';
-import Footer from '../components/layout/Footer';
 import RequestCard from '../components/academic/RequestCard';
 import PostRequestModal from '../components/academic/PostRequestModal';
 import RequestDetailModal from '../components/academic/RequestDetailModal';
@@ -17,6 +16,8 @@ import { useSocket } from '../context/SocketContext';
 const AcademicBoard = () => {
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
+  const isEmbedded = useLocation().pathname === '/chat';
+  const shouldReduceMotion = useReducedMotion();
   const { socket } = useSocket();
   const [requests, setRequests] = useState([]);
   const [trends, setTrends] = useState([]);
@@ -169,10 +170,12 @@ const AcademicBoard = () => {
   };
 
   return (
-    <>
-      {isAdmin ? <Navbar /> : <Sidebar />}
-      <main className={`min-h-screen px-4 pb-16 sm:px-6 lg:px-8 relative ${isAdmin ? 'pt-24' : 'ml-16 pt-6 sm:ml-64'}`}>
-        <div className="max-w-5xl mx-auto w-full">
+    <AppShell
+      variant={isEmbedded ? 'embedded' : 'auto'}
+      isAdmin={isAdmin}
+      showFooter={!isEmbedded}
+      maxWidth="max-w-5xl"
+    >
         {/* PAGE HEADER (standardized) */}
         <PageHeader
           title={
@@ -253,6 +256,14 @@ const AcademicBoard = () => {
           }
         />
 
+        <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={activeTab}
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
+          transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.16 }}
+        >
         {activeTab === 'board' ? (
           <>
             {/* Filters & Actions */}
@@ -382,6 +393,8 @@ const AcademicBoard = () => {
         ) : (
           <FacultyTrends data={trends} />
         )}
+        </motion.div>
+        </AnimatePresence>
 
         <PostRequestModal
           isOpen={isModalOpen}
@@ -396,10 +409,7 @@ const AcademicBoard = () => {
           onOfferHelp={handleOfferHelp}
           isHelper={isHelper}
         />
-        </div>
-      </main>
-      <Footer />
-    </>
+    </AppShell>
   );
 };
 

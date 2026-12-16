@@ -4,8 +4,7 @@ import {
   Trophy, Medal, Filter, Search, Hash,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import Sidebar from '../components/layout/Sidebar';
-import Navbar from '../components/layout/Navbar';
+import AppShell from '../components/layout/AppShell';
 import PageHeader from '../components/layout/PageHeader';
 import BadgeDisplay from '../components/trust/BadgeDisplay';
 import useAuth from '../hooks/useAuth';
@@ -66,14 +65,7 @@ const Leaderboard = () => {
     `https://api.dicebear.com/7.x/notionists/svg?seed=${encodeURIComponent(seed)}&backgroundColor=transparent`;
 
   return (
-    <>
-      {isAdmin ? <Navbar /> : <Sidebar />}
-      <main className={`min-h-screen pb-0 px-0 w-full flex bg-[#F2EFE2] dark:bg-[#1D2324] transition-colors ${isAdmin ? 'pt-16' : 'ml-16 sm:ml-64'}`}>
-
-        {/* ─── MAIN CONTENT AREA ─── */}
-        <div className="flex-1 h-screen overflow-y-auto bg-[#F2EFE2] dark:bg-[#1D2324]">
-          <div className="max-w-5xl mx-auto w-full px-6 py-8">
-
+    <AppShell variant="auto" isAdmin={isAdmin} maxWidth="max-w-5xl" contentClassName="space-y-6">
             {/* PAGE HEADER (standardized) */}
             <PageHeader
               tone="light"
@@ -258,10 +250,7 @@ const Leaderboard = () => {
                 Rankings reset monthly. All identities remain strictly anonymous.
               </p>
             )}
-          </div>
-        </div>
-      </main>
-    </>
+    </AppShell>
   );
 };
 

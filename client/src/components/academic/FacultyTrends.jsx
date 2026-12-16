@@ -1,6 +1,7 @@
 import React from 'react';
 import { BarChart, Bar, Legend, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { TrendingUp } from 'lucide-react';
+import { motion, useReducedMotion } from 'framer-motion';
 
 const CustomTooltip = ({ active, payload }) => {
   if (active && payload && payload.length) {
@@ -41,16 +42,22 @@ const CustomTooltip = ({ active, payload }) => {
 };
 
 const FacultyTrends = ({ data }) => {
+  const shouldReduceMotion = useReducedMotion();
   const trendRows = Array.isArray(data) ? data : data?.trends || [];
   const unmatchedRequests = Array.isArray(data?.unmatched_requests) ? data.unmatched_requests : [];
 
   if (trendRows.length === 0 && unmatchedRequests.length === 0) {
     return (
-      <div className="glass-card p-10 rounded-2xl text-center border border-slate-200/60 dark:border-white/5">
+      <motion.div
+        initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18 }}
+        className="glass-card p-10 rounded-2xl text-center border border-slate-200/60 dark:border-white/5"
+      >
         <TrendingUp className="w-10 h-10 mx-auto mb-3 text-primary-500/60 dark:text-pink-500/60" />
         <h3 className="text-base font-bold text-slate-800 dark:text-white">No Trend Data Yet</h3>
         <p className="text-xs text-slate-500 dark:text-surface-400 mt-1">Department trends will populate as academic requests are submitted and matched.</p>
-      </div>
+      </motion.div>
     );
   }
 
@@ -59,7 +66,12 @@ const FacultyTrends = ({ data }) => {
   const resolvedCount = trendRows.reduce((sum, item) => sum + Number(item.resolved_count || 0), 0);
 
   return (
-    <div className="space-y-6">
+    <motion.div
+      initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18 }}
+      className="space-y-6"
+    >
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="glass-card p-5 rounded-2xl border border-slate-200/60 dark:border-white/5">
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-surface-400 mb-1">Total Requests</div>
@@ -110,9 +122,9 @@ const FacultyTrends = ({ data }) => {
                 cursor={{ fill: 'rgba(99, 102, 241, 0.08)' }}
               />
               <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
-              <Bar name="Total Requests" dataKey="total_requests" fill="#697C70" radius={[6, 6, 0, 0]} barSize={22} animationDuration={800} />
-              <Bar name="Resolved" dataKey="resolved_count" fill="#98AA9D" radius={[6, 6, 0, 0]} barSize={22} animationDuration={800} />
-              <Bar name="Unmatched 24h+" dataKey="unmatched_24h_count" fill="#B3C9D6" radius={[6, 6, 0, 0]} barSize={22} animationDuration={800} />
+              <Bar name="Total Requests" dataKey="total_requests" fill="#697C70" radius={[6, 6, 0, 0]} barSize={22} animationDuration={shouldReduceMotion ? 0 : 800} />
+              <Bar name="Resolved" dataKey="resolved_count" fill="#98AA9D" radius={[6, 6, 0, 0]} barSize={22} animationDuration={shouldReduceMotion ? 0 : 800} />
+              <Bar name="Unmatched 24h+" dataKey="unmatched_24h_count" fill="#B3C9D6" radius={[6, 6, 0, 0]} barSize={22} animationDuration={shouldReduceMotion ? 0 : 800} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -161,7 +173,7 @@ const FacultyTrends = ({ data }) => {
           </ul>
         </section>
       )}
-    </div>
+    </motion.div>
   );
 };
 
