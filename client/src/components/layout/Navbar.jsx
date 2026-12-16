@@ -94,7 +94,7 @@ export default function Navbar() {
       <div className="h-[1.5px] w-full bg-gradient-to-r from-transparent via-primary-500 to-transparent opacity-60" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-15 px-[30px] py-5 m-2.5 rounded-[20px]">
+        <div className="flex h-16 items-center justify-between px-0">
 
           {/* ─── Logo ─── */}
           <Link to="/" className="flex items-center gap-2.5 group" id="nav-logo">
@@ -255,14 +255,14 @@ export default function Navbar() {
                 <Link
                   to="/login"
                   id="nav-login"
-                  className="text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors px-[25px] py-3 rounded-xl hover:bg-slate-100 dark:hover:bg-white/6 m-0"
+                  className="rounded-xl px-4 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/6 dark:hover:text-white"
                 >
                   Log In
                 </Link>
                 <Link
                   to="/register"
                   id="nav-register"
-                  className="btn-primary text-sm px-[25px] py-3 flex-row"
+                  className="btn-primary flex-row px-4 py-2 text-sm"
                 >
                   Sign Up
                 </Link>

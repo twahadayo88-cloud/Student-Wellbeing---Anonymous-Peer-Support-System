@@ -217,7 +217,7 @@ export default function Chat() {
   return (
     <>
       <Sidebar />
-      <main className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 lg:pl-72 bg-[#F2EFE2] dark:bg-[#1D2324] min-h-screen w-full transition-colors">
+      <main className="ml-14 flex min-h-screen w-[calc(100%-3.5rem)] flex-1 overflow-y-auto overflow-x-hidden bg-[#F2EFE2] px-4 pb-4 pt-16 transition-colors dark:bg-[#1D2324] sm:ml-60 sm:w-[calc(100%-15rem)] sm:px-6 sm:pt-20">
         <div className="max-w-5xl mx-auto w-full">
 
           {/* PAGE HEADER (standardized) */}

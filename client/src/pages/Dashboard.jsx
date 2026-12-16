@@ -405,7 +405,7 @@ export default function Dashboard() {
               <motion.section {...fadeUp(0.2, shouldReduceMotion)}>
                 <div className="w-full space-y-5 pt-1">
                   {/* Section Heading + Live Filter Bar */}
-                  <div className="flex flex-col justify-between gap-3 border-b border-slate-200 pb-3 dark:border-white/10 sm:flex-row sm:items-center">
+                  <div className="flex flex-col gap-3 border-b border-slate-200 pb-3 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <h2 className="text-base font-bold text-slate-900 dark:text-white">
                         Recommended Peers
@@ -414,21 +414,21 @@ export default function Dashboard() {
                         Matched by shared subjects, semester proximity, and trust score
                       </p>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <div className="relative">
+                    <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-nowrap sm:items-center">
+                      <div className="relative w-full sm:w-auto">
                         <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                         <input
                           type="text"
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
                           placeholder="Filter peers or subjects..."
-                          className="input-field py-1.5 pl-8 pr-3 text-xs w-44 sm:w-48"
+                          className="input-field w-full py-1.5 pl-10 pr-3 text-xs sm:w-64 md:w-72"
                         />
                       </div>
                       <select
                         value={departmentFilter}
                         onChange={(e) => setDepartmentFilter(e.target.value)}
-                        className="input-field py-1.5 px-3 text-xs"
+                        className="input-field w-full min-w-[140px] px-3 py-1.5 text-xs sm:w-auto"
                         aria-label="Filter peers by department"
                       >
                         {availableAreas.map((area) => (

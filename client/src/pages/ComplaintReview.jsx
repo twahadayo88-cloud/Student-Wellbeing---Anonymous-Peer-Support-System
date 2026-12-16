@@ -202,7 +202,7 @@ export default function ComplaintReview() {
   return (
     <>
       {isFaculty ? <Sidebar /> : <Navbar />}
-      <main className={`min-h-screen bg-[#F2EFE2] dark:bg-[#1D2324] px-4 pb-12 sm:px-6 lg:px-8 transition-colors ${isFaculty ? 'ml-16 pt-6 sm:ml-64' : 'pt-24'}`}>
+      <main className={`min-h-screen bg-[#F2EFE2] dark:bg-[#1D2324] px-4 pb-12 sm:px-6 lg:px-8 transition-colors ${isFaculty ? 'ml-14 pt-16 sm:ml-60' : 'pt-24'}`}>
         <div className="mx-auto max-w-6xl space-y-7">
           <motion.header {...revealMotion} className="flex flex-wrap items-center justify-between gap-4">
             <div>
@@ -494,7 +494,7 @@ export default function ComplaintReview() {
           )}
         </div>
       </main>
-      <div className={isFaculty ? 'ml-16 sm:ml-64' : ''}>
+      <div className={isFaculty ? 'ml-14 w-[calc(100%-3.5rem)] sm:ml-60 sm:w-[calc(100%-15rem)]' : ''}>
         <Footer />
       </div>
     </>

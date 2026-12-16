@@ -44,7 +44,7 @@ export default function AppShell({
     ? 'min-h-0 w-full'
     : useNavbar
       ? 'pt-16'
-      : 'ml-16 w-[calc(100%-4rem)] sm:ml-64 sm:w-[calc(100%-16rem)]';
+      : 'ml-14 w-[calc(100%-3.5rem)] pt-14 sm:ml-60 sm:w-[calc(100%-15rem)]';
 
   const content = (
     <div className={`mx-auto w-full ${maxWidth} px-4 py-6 sm:px-6 sm:py-8 lg:px-8 ${className}`}>
@@ -62,7 +62,7 @@ export default function AppShell({
         {!isEmbedded && showFooter && !footerInScroll && <Footer />}
       </main>
       {!isEmbedded && showFooter && footerInScroll && (
-          <div className={useNavbar ? '' : 'ml-16 w-[calc(100%-4rem)] sm:ml-64 sm:w-[calc(100%-16rem)]'}>
+          <div className={useNavbar ? '' : 'ml-14 w-[calc(100%-3.5rem)] sm:ml-60 sm:w-[calc(100%-15rem)]'}>
           <Footer />
         </div>
       )}
