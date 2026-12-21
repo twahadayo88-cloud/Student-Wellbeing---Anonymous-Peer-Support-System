@@ -6,6 +6,20 @@ process.env.DB_USER = process.env.DB_USER || 'root';
 process.env.DB_NAME = process.env.DB_NAME || 'peerbridge';
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret';
 
+const loggerModuleId = require.resolve('../utils/logger');
+require.cache[loggerModuleId] = {
+  id: loggerModuleId,
+  filename: loggerModuleId,
+  loaded: true,
+  exports: {
+    info() {},
+    warn() {},
+    error() {},
+    debug() {},
+    audit() {},
+  },
+};
+
 const dbConfig = require('../config/db.config');
 dbConfig.query = async sql => {
   const normalized = sql.replace(/\s+/g, ' ').trim();
@@ -44,15 +58,18 @@ require.cache[socketIoModuleId].exports = { ...originalSocketIo, Server: FakeSer
 const communicationService = require('../modules/communication/communication.service');
 const chatService = require('../modules/chat/chat.service');
 const safetyService = require('../modules/safety/safety.service');
+const counters = { storedMessages: 0, storedBroadcasts: 0, broadcasts: [] };
 communicationService.getUserIdByAnonymousId = async () => null;
 communicationService.getUserRoleById = async () => 'student';
 communicationService.checkIfBlocked = async () => false;
 communicationService.storeMessage = async () => { counters.storedMessages += 1; return 100; };
-communicationService.storeBroadcast = async () => { counters.storedBroadcasts += 1; };
+communicationService.storeBroadcast = async (userId, department, message, role) => {
+  counters.storedBroadcasts += 1;
+  counters.broadcasts.push({ userId, department, message, role });
+};
 chatService.isAcceptedStudentConversation = async () => true;
 safetyService.monitorContent = async () => ({ severity: 'LOW' });
 
-const counters = { storedMessages: 0, storedBroadcasts: 0 };
 const { initSocket } = require('../config/socket.config');
 initSocket({});
 const socket = {
@@ -103,7 +120,9 @@ test('invalid receiver, role, request, and blocked states stop before persistenc
 
 test('invalid broadcast states stop before persistence or department relay', async () => {
   counters.storedBroadcasts = 0;
+  counters.broadcasts.length = 0;
   const relaysBefore = fakeServer.relays.length;
+  const errorsBefore = socket.emitted.filter(event => event.event === 'message_error').length;
 
   socket.role = 'faculty';
   await socket.handlers.broadcast_message({ message: '   ', department: 'CS' });
@@ -115,5 +134,47 @@ test('invalid broadcast states stop before persistence or department relay', asy
 
   assert.equal(counters.storedBroadcasts, 0);
   assert.equal(fakeServer.relays.length, relaysBefore);
-  assert.equal(socket.emitted.filter(event => event.event === 'message_error').length, 7);
+  assert.equal(socket.emitted.filter(event => event.event === 'message_error').length - errorsBefore, 3);
+});
+
+test('faculty cannot target a department other than their authenticated department', async () => {
+  counters.storedBroadcasts = 0;
+  counters.broadcasts.length = 0;
+  socket.role = 'faculty';
+  socket.department = 'CS';
+  const relaysBefore = fakeServer.relays.filter(event => event.event === 'system_broadcast').length;
+  const errorsBefore = socket.emitted.filter(event => event.event === 'message_error').length;
+
+  await socket.handlers.broadcast_message({ message: 'Announcement', department: 'EE' });
+
+  assert.equal(counters.storedBroadcasts, 0);
+  assert.equal(fakeServer.relays.filter(event => event.event === 'system_broadcast').length, relaysBefore);
+  assert.equal(socket.emitted.filter(event => event.event === 'message_error').length - errorsBefore, 1);
+});
+
+test('faculty use their profile department and global admins may target another department', async () => {
+  counters.storedBroadcasts = 0;
+  counters.broadcasts.length = 0;
+  socket.role = 'faculty';
+  socket.department = 'CS';
+
+  await socket.handlers.broadcast_message({ message: 'Faculty announcement' });
+
+  assert.equal(counters.broadcasts[0].department, 'CS');
+  const facultyRelays = fakeServer.relays.filter(event => event.event === 'system_broadcast');
+  assert.equal(facultyRelays[facultyRelays.length - 1].room, 'dept_cs');
+
+  for (const role of ['admin', 'super_admin']) {
+    socket.role = role;
+    await socket.handlers.broadcast_message({ message: `${role} announcement`, department: 'EE' });
+  }
+
+  assert.deepEqual(
+    counters.broadcasts.slice(1).map(broadcast => [broadcast.role, broadcast.department]),
+    [['admin', 'EE'], ['super_admin', 'EE']]
+  );
+  assert.deepEqual(
+    fakeServer.relays.filter(event => event.event === 'system_broadcast').slice(-2).map(event => event.room),
+    ['dept_ee', 'dept_ee']
+  );
 });

@@ -360,7 +360,13 @@ function initSocket(httpServer) {
     socket.on('broadcast_message', async (data) => {
       try {
         const { message, department } = data || {};
-        const targetDept = department || socket.department;
+        const isFaculty = socket.role === ROLES.FACULTY;
+        const isGlobalAdmin = socket.role === ROLES.ADMIN ||
+          socket.role === ROLES.SUPER_ADMIN;
+        const requestedDepartment = typeof department === 'string' ? department.trim() : '';
+        const targetDept = isFaculty
+          ? (typeof socket.department === 'string' ? socket.department.trim() : '')
+          : (requestedDepartment || socket.department);
 
         if (!message || !message.trim()) {
           socket.emit('message_error', { error: 'Announcement cannot be empty.' });
@@ -372,13 +378,17 @@ function initSocket(httpServer) {
           return;
         }
 
-        // BUG-019 FIX: faculty, admin, super_admin match actual DB ENUM values
-        const canBroadcast = socket.role === ROLES.FACULTY ||
-          socket.role === ROLES.ADMIN ||
-          socket.role === ROLES.SUPER_ADMIN;
-
-        if (!canBroadcast) {
+        if (!isFaculty && !isGlobalAdmin) {
           socket.emit('message_error', { error: 'Unauthorized to broadcast messages.' });
+          return;
+        }
+
+        if (
+          isFaculty &&
+          requestedDepartment &&
+          requestedDepartment.toLowerCase() !== targetDept.toLowerCase()
+        ) {
+          socket.emit('message_error', { error: 'Faculty may only broadcast to their assigned department.' });
           return;
         }
 
