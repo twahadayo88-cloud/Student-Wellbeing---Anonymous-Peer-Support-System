@@ -8,6 +8,7 @@ import useAuth from '../hooks/useAuth';
 import { useSocket } from '../context/SocketContext';
 import AppShell from '../components/layout/AppShell';
 import PageHeader from '../components/layout/PageHeader';
+import ActionDialog from '../components/modals/ActionDialog';
 
 const CATEGORIES = [
   { value: 'study_groups', label: 'Study Groups' },
@@ -26,6 +27,9 @@ function NoticeCard({ post, userId, isStudent, isFaculty, clusterCount, onRefres
   const shouldReduceMotion = useReducedMotion();
   const [appealReason, setAppealReason] = useState('');
   const [reviewNote, setReviewNote] = useState('');
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState('');
+  const [reportError, setReportError] = useState('');
   const [busy, setBusy] = useState(false);
   const isOwner = userId != null && post.user_id === userId;
   const clusterKey = post.latitude == null ? null : `${post.latitude},${post.longitude}`;
@@ -52,14 +56,24 @@ function NoticeCard({ post, userId, isStudent, isFaculty, clusterCount, onRefres
   };
 
   const report = async () => {
-    const reason = window.prompt('Why are you reporting this post?');
-    if (!reason) return;
+    const reason = reportReason.trim();
+    if (reason.length < 5) {
+      setReportError('Provide at least 5 characters explaining the report.');
+      return;
+    }
+    setReportError('');
+    setBusy(true);
     try {
       const response = await api.post(`/notices/${post.id}/report`, { reason });
       toast.success(response.data.data?.held ? 'Post held for review after reaching three reports.' : 'Report submitted.');
+      setReportOpen(false);
+      setReportReason('');
       onRefresh();
     } catch (error) {
       toast.error(error.response?.data?.message || 'Could not report post.');
+      setReportError(error.response?.data?.message || 'Could not report post.');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -109,19 +123,45 @@ function NoticeCard({ post, userId, isStudent, isFaculty, clusterCount, onRefres
   };
 
   return (
+    <>
+    <ActionDialog
+      isOpen={reportOpen}
+      title="Report this community post"
+      description="Provide a clear reason so reviewers can assess the report."
+      confirmLabel="Submit report"
+      cancelLabel="Cancel"
+      danger
+      busy={busy}
+      reasonLabel="Report reason"
+      reasonPlaceholder="Explain why this post is concerning..."
+      reasonValue={reportReason}
+      onReasonChange={(value) => {
+        setReportReason(value);
+        setReportError('');
+      }}
+      reasonError={reportError}
+      onConfirm={report}
+      onCancel={() => {
+        if (!busy) {
+          setReportOpen(false);
+          setReportReason('');
+          setReportError('');
+        }
+      }}
+    />
     <motion.article
       initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
       transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18 }}
-      className="overflow-hidden rounded-2xl glass-card p-5 sm:p-6 transition-all hover:border-primary-500/30 hover:shadow-brand"
+      className="overflow-hidden rounded-2xl border border-surface-200/80 bg-white/90 p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-eucalyptus-400/50 hover:shadow-md dark:border-surface-700 dark:bg-surface-900/90 sm:p-6"
     >
       <div className="space-y-4">
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-center gap-2">
-            <span className="badge-active text-xs font-bold uppercase tracking-wider">{CATEGORY_LABELS[post.category]}</span>
-            {post.is_official ? <span className="badge-verified text-xs font-bold tracking-wider inline-flex items-center gap-1"><Megaphone className="h-3 w-3" /> Official</span> : null}
-            {post.is_flagged ? <span className="badge-error text-xs font-bold tracking-wider">Flagged</span> : null}
+            <span className="inline-flex items-center rounded-full border border-eucalyptus-400/30 bg-eucalyptus-100 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-eucalyptus-800 dark:border-eucalyptus-400/20 dark:bg-eucalyptus-500/10 dark:text-eucalyptus-200">{CATEGORY_LABELS[post.category]}</span>
+            {post.is_official ? <span className="inline-flex items-center gap-1 rounded-full border border-mist-400/30 bg-mist-100 px-2.5 py-1 text-xs font-bold tracking-wider text-mist-800 dark:border-mist-400/20 dark:bg-mist-500/10 dark:text-mist-200"><Megaphone className="h-3 w-3" /> Official</span> : null}
+            {post.is_flagged ? <span className="inline-flex rounded-full border border-soot-400/30 bg-soot-100 px-2.5 py-1 text-xs font-bold tracking-wider text-soot-800 dark:border-soot-700/50 dark:bg-soot-500/10 dark:text-soot-200">Flagged</span> : null}
           </div>
           <span className="text-xs text-slate-400 font-mono">{new Date(post.created_at).toLocaleString()}</span>
         </header>
@@ -140,7 +180,7 @@ function NoticeCard({ post, userId, isStudent, isFaculty, clusterCount, onRefres
         </div>
 
         {isFaculty ? (
-          <div className="space-y-3 border-t border-slate-100 dark:border-white/5 pt-4">
+          <div className="space-y-3 border-t border-surface-200 pt-4 dark:border-surface-700">
             {post.ai_reason && <p className="text-xs text-slate-400">Review reason: {post.ai_reason}</p>}
             {post.appeal_reason && <p className="text-xs text-mist-600 font-medium">Appeal: {post.appeal_reason}</p>}
             <textarea rows={2} maxLength={1000} value={reviewNote} onChange={event => setReviewNote(event.target.value)} placeholder="Optional review note" className="input-field w-full text-xs" />
@@ -165,7 +205,7 @@ function NoticeCard({ post, userId, isStudent, isFaculty, clusterCount, onRefres
             ))}
             {isStudent && <button type="button" onClick={save} className="btn-secondary py-1.5 px-3 text-xs font-bold inline-flex items-center text-slate-600 dark:text-slate-300 hover:text-mist-600"><Bookmark className={`mr-1.5 h-3.5 w-3.5 ${post.saved_by_me ? 'fill-current text-mist-600' : 'text-slate-400'}`} />{post.save_count}</button>}
             {post.status && post.status !== 'published' && <span className="badge-pending text-xs">{post.status}</span>}
-            {isStudent && post.status === 'published' && !isOwner && <button type="button" onClick={report} className="btn-ghost py-1.5 px-3 text-xs font-medium text-slate-400 hover:text-soot-600 inline-flex items-center"><AlertTriangle className="mr-1 h-3.5 w-3.5" /> Report</button>}
+            {isStudent && post.status === 'published' && !isOwner && <button type="button" onClick={() => { setReportReason(''); setReportError(''); setReportOpen(true); }} className="btn-ghost py-1.5 px-3 text-xs font-medium text-slate-400 hover:text-soot-600 inline-flex items-center"><AlertTriangle className="mr-1 h-3.5 w-3.5" /> Report</button>}
             {post.status === 'published' && isStudent && !isOwner && post.author_role === 'student' && !post.is_official && <button type="button" onClick={requestChat} className="btn-primary py-1.5 px-3 text-xs font-bold inline-flex items-center"><MessageCircle className="mr-1.5 h-3.5 w-3.5" /> Request chat</button>}
             {post.status === 'published' && isOwner && <button type="button" onClick={extend} className="btn-secondary py-1.5 px-3 text-xs font-bold text-primary-700 dark:text-primary-300">Extend 30 days</button>}
             {isOwner && post.status === 'rejected' && post.appeal_available ? (
@@ -178,6 +218,7 @@ function NoticeCard({ post, userId, isStudent, isFaculty, clusterCount, onRefres
         )}
       </div>
     </motion.article>
+    </>
   );
 }
 
@@ -316,7 +357,6 @@ const NoticeBoard = () => {
           tone="light"
           title="Community Notice Board"
           subtitle="Trust-Based Secure Dashboard"
-          myId={user?.anonymous_id}
           actions={
             <button
               type="button"
@@ -329,7 +369,7 @@ const NoticeBoard = () => {
           }
         />
 
-        <nav className="flex gap-2 overflow-x-auto pb-1 border-b border-slate-200/80 dark:border-white/10">
+        <nav className="glass-card flex gap-2 overflow-x-auto rounded-2xl border border-eucalyptus-400/25 p-2 shadow-sm dark:border-eucalyptus-400/15">
           {tabs.map(item => (
             <button
               key={item.id}
@@ -346,7 +386,7 @@ const NoticeBoard = () => {
                   layoutId="notice-tab-indicator"
                   aria-hidden="true"
                   transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18, ease: 'easeOut' }}
-                  className="absolute inset-0 -z-10 rounded-xl bg-gradient-to-r from-primary-500 to-primary-700 shadow-sm"
+                  className="absolute inset-0 -z-10 rounded-xl bg-gradient-to-r from-eucalyptus-600 to-soot-700 shadow-sm"
                 />
               )}
               {item.label}
@@ -364,7 +404,7 @@ const NoticeBoard = () => {
           className="space-y-6"
         >
         {tab === 'feed' && (
-          <div className="flex flex-wrap gap-2.5 glass-card p-4 rounded-2xl border border-white/10 sm:p-5">
+          <div className="glass-card flex flex-wrap gap-2.5 rounded-2xl border border-eucalyptus-400/25 p-4 shadow-sm dark:border-eucalyptus-400/15 sm:p-5">
             <div className="relative min-w-[220px] flex-1">
               <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
               <input
@@ -418,7 +458,7 @@ const NoticeBoard = () => {
         )}
 
         {tab === 'create' ? (
-          <form onSubmit={submitPost} className="grid grid-cols-1 gap-x-5 gap-y-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7 md:grid-cols-2 dark:border-white/10 dark:bg-[#111820] dark:shadow-xl">
+          <form onSubmit={submitPost} className="glass-card grid grid-cols-1 gap-x-5 gap-y-5 rounded-3xl border border-eucalyptus-400/25 p-5 shadow-sm dark:border-eucalyptus-400/15 sm:p-7 md:grid-cols-2">
             <div className="border-b border-slate-100 pb-4 md:col-span-2 dark:border-white/10">
               <h2 className="font-display text-xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
                 Share with your community

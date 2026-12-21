@@ -5,9 +5,18 @@ const asyncHandler = require('../../utils/asyncHandler');
  * Get Monthly Leaderboard
  */
 const getLeaderboard = asyncHandler(async (req, res) => {
-  const { department } = req.query;
-  const data = await trustService.getLeaderboard(department);
-  res.status(200).json({ success: true, data });
+  const department = req.user.role === 'department_admin'
+    ? req.departmentScope
+    : req.query.department;
+  const requestedMonth = req.query.month === undefined
+    ? null
+    : String(req.query.month).trim();
+  const data = await trustService.getLeaderboard(department, requestedMonth);
+  res.status(200).json({
+    success: true,
+    data,
+    period: requestedMonth || new Date().toISOString().slice(0, 7),
+  });
 });
 
 /**

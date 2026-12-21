@@ -3,13 +3,13 @@
  * ==========================================
  * Implements the two-level workflow:
  *   Level 1 (Faculty) → assigned_to faculty, sees only their complaints
- *   Level 2 (Admin/Super Admin) → sees escalated complaints only
+ *   Level 2 (Admin/Department Admin/Super Admin) → sees escalated complaints only
  *
  * Constraints:
  *  - Student-to-student complaints only.
  *  - No emergency dispatch, no crisis routing of any kind.
  *  - Abuse-detection runs at submission to raise priority — it never auto-escalates.
- *  - Audit trail is append-only and readable only by Admin/Super Admin.
+ *  - Audit trail is append-only and readable by authorized administrators within scope.
  *  - Identity-reveal requires Higher Authority + justification + secondary approval.
  */
 const { pool, query } = require('../../config/db.config');
@@ -53,19 +53,35 @@ async function createComplaint(reporterId, reportedId, category, reason, evidenc
   const { isFlagged, priority } = safety;
 
   return _withTransaction(async connection => {
+    const routingUserId = reportedId || reporterId;
+    const [[routingProfile]] = await connection.query(
+      'SELECT department FROM profiles WHERE user_id = ?',
+      [routingUserId]
+    );
+    const targetDepartment = typeof routingProfile?.department === 'string'
+      ? routingProfile.department.trim().toLowerCase()
+      : '';
     const [facultyRows] = await connection.query(
-      `SELECT id FROM users
-       WHERE role = 'faculty'
-         AND COALESCE(is_deleted, 0) = 0
-         AND COALESCE(is_locked, 0) = 0
-         AND deletion_scheduled_at IS NULL
-       ORDER BY id FOR UPDATE`
+      `SELECT u.id, p.department FROM users u
+       LEFT JOIN profiles p ON p.user_id = u.id
+       WHERE u.role = 'faculty'
+         AND COALESCE(u.is_deleted, 0) = 0
+         AND COALESCE(u.is_locked, 0) = 0
+         AND u.deletion_scheduled_at IS NULL
+       ORDER BY u.id FOR UPDATE`
     );
     if (!facultyRows.length) {
       throw new AppError('No faculty reviewer is available to receive this complaint.', 503);
     }
 
-    const facultyIds = facultyRows.map(row => row.id);
+    const departmentFacultyRows = targetDepartment
+      ? facultyRows.filter(row =>
+          typeof row.department === 'string' &&
+          row.department.trim().toLowerCase() === targetDepartment
+        )
+      : [];
+    const eligibleFacultyRows = departmentFacultyRows.length ? departmentFacultyRows : facultyRows;
+    const facultyIds = eligibleFacultyRows.map(row => row.id);
     const placeholders = facultyIds.map(() => '?').join(', ');
     const [loads] = await connection.query(
       `SELECT assigned_to, COUNT(*) AS active_count
@@ -111,7 +127,9 @@ async function createComplaint(reporterId, reportedId, category, reason, evidenc
     }, connection);
     await _appendAudit(result.insertId, assignedFacultyId, 'COMPLAINT_ASSIGNED', {
       faculty_id: assignedFacultyId,
-      assignment: 'least_active_reviewer',
+      assignment: departmentFacultyRows.length
+        ? 'department_least_active_reviewer'
+        : 'least_active_reviewer',
       level: 1,
     }, connection);
 
@@ -155,9 +173,9 @@ async function getMyComplaints(reporterId) {
 }
 
 /**
- * Admin/Super Admin sees only escalated (Level-2) complaints.
+ * Administrators see only escalated (Level-2) complaints; Department Admins are scoped.
  */
-async function getEscalatedComplaints() {
+async function getEscalatedComplaints(department = null) {
   const [rows] = await query(
     `SELECT r.id, r.category, r.reason, r.evidence_ref, r.status, r.priority, r.is_flagged,
             r.faculty_note, r.created_at, r.level,
@@ -171,7 +189,9 @@ async function getEscalatedComplaints() {
      LEFT JOIN users u_faculty ON r.assigned_to = u_faculty.id
      LEFT JOIN profiles p_faculty ON u_faculty.id = p_faculty.user_id
      WHERE r.level = 2 AND r.status = 'escalated'
-     ORDER BY (r.priority = 'high') DESC, r.is_flagged DESC, r.created_at DESC`
+       ${department ? "AND COALESCE(NULLIF(TRIM(p_reported.department), ''), p_reporter.department) = ?" : ''}
+     ORDER BY (r.priority = 'high') DESC, r.is_flagged DESC, r.created_at DESC`,
+    department ? [department] : []
   );
   return rows;
 }
@@ -195,9 +215,9 @@ async function getPendingIdentityReveals() {
 }
 
 /**
- * Admin/Super Admin full audit trail for a single complaint.
+ * Authorized administrators' audit trail for a single complaint, scoped when requested.
  */
-async function getComplaintAuditTrail(complaintId) {
+async function getComplaintAuditTrail(complaintId, department = null) {
   const [rows] = await query(
     `SELECT h.id, h.complaint_id, h.action, h.actor_id, h.details, h.created_at,
             u.role AS actor_role,
@@ -205,18 +225,24 @@ async function getComplaintAuditTrail(complaintId) {
      FROM complaint_history h
      LEFT JOIN users u ON u.id = h.actor_id
      LEFT JOIN profiles p ON p.user_id = h.actor_id
+     LEFT JOIN reports r ON r.id = h.complaint_id
+     LEFT JOIN profiles p_reporter ON p_reporter.user_id = r.reporter_id
+     LEFT JOIN profiles p_reported ON p_reported.user_id = r.reported_id
      WHERE h.complaint_id = ?
+       ${department ? "AND COALESCE(NULLIF(TRIM(p_reported.department), ''), p_reporter.department) = ?" : ''}
      ORDER BY h.created_at ASC, h.id ASC`,
-    [complaintId]
+    department ? [complaintId, department] : [complaintId]
   );
   return rows;
 }
 
 /**
- * Admin/Super Admin permanent query across all complaint_history records.
+ * Permanent query across complaint_history records, scoped when requested.
  * Never auto-purged; exposes who (role + anonymous_id), what, when, and case metadata.
  */
-async function getAllComplaintHistory({ complaintId = null, action = null, limit = 100, offset = 0 } = {}) {
+async function getAllComplaintHistory({
+  complaintId = null, action = null, limit = 100, offset = 0, department = null
+} = {}) {
   const conditions = [];
   const params = [];
 
@@ -227,6 +253,16 @@ async function getAllComplaintHistory({ complaintId = null, action = null, limit
   if (action) {
     conditions.push('h.action = ?');
     params.push(action);
+  }
+  if (department) {
+    conditions.push(`EXISTS (
+      SELECT 1 FROM reports scoped_report
+      JOIN profiles scoped_reporter ON scoped_reporter.user_id = scoped_report.reporter_id
+      LEFT JOIN profiles scoped_reported ON scoped_reported.user_id = scoped_report.reported_id
+      WHERE scoped_report.id = h.complaint_id
+        AND COALESCE(NULLIF(TRIM(scoped_reported.department), ''), scoped_reporter.department) = ?
+    )`);
+    params.push(department);
   }
 
   const whereClause = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
@@ -294,9 +330,9 @@ async function reviewLevelOneComplaint(complaintId, facultyId, action, note = ''
 }
 
 /**
- * Admin/Super Admin resolves or dismisses a Level-2 complaint.
+ * An authorized administrator resolves or dismisses an in-scope Level-2 complaint.
  */
-async function resolveComplaint(complaintId, adminId, resolution) {
+async function resolveComplaint(complaintId, adminId, resolution, department = null) {
   if (!resolution || !['resolve', 'reject'].includes(resolution.action)) {
     throw AppError.badRequest("action must be 'resolve' or 'reject'.");
   }
@@ -307,6 +343,9 @@ async function resolveComplaint(complaintId, adminId, resolution) {
 
   return _withTransaction(async connection => {
     const complaint = await _getComplaintOrThrow(complaintId, connection, true);
+    if (department && !await _isComplaintInDepartment(complaint, department, connection)) {
+      throw AppError.notFound('Complaint not found.');
+    }
     if (complaint.level !== 2 || complaint.status !== 'escalated') {
       throw AppError.badRequest('Only escalated complaints can be resolved here.');
     }
@@ -327,6 +366,18 @@ async function resolveComplaint(complaintId, adminId, resolution) {
       connection
     );
   });
+}
+
+async function _isComplaintInDepartment(complaint, department, connection) {
+  const [rows] = await connection.query(
+    `SELECT r.id FROM reports r
+     JOIN profiles p_reporter ON p_reporter.user_id = r.reporter_id
+     LEFT JOIN profiles p_reported ON p_reported.user_id = r.reported_id
+     WHERE r.id = ?
+       AND COALESCE(NULLIF(TRIM(p_reported.department), ''), p_reporter.department) = ?`,
+    [complaint.id, department]
+  );
+  return rows.length > 0;
 }
 
 // ─── Identity Reveal ─────────────────────────────────────────────────────────

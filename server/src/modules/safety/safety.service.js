@@ -1,6 +1,8 @@
 const { query } = require('../../config/db.config');
 const logger = require('../../utils/logger');
 const contentSafety = require('../../services/contentSafety.service');
+const AppError = require('../../utils/AppError');
+const { ROLES } = require('../../utils/constants');
 
 
 // ============================================================
@@ -33,11 +35,23 @@ async function monitorContent(
   const reason = safetyResult.isFlagged
     ? `Content flagged: ${safetyResult.matchedTerms.join(', ') || 'local toxicity model'}`
     : null;
-  const source = safetyResult.matchedTerms.some(term => term.startsWith('ai_flag_'))
-    ? 'sklearn'
-    : safetyResult.isFlagged
-      ? 'keyword'
-      : 'clean';
+  const source = safetyResult.moderation_source
+    || (safetyResult.matchedTerms.some(term => term.startsWith('ai_flag_'))
+      ? 'sklearn'
+      : safetyResult.isFlagged
+        ? 'keyword'
+        : 'clean');
+
+  if (safetyResult.ai_fallback) {
+    await logAuditAction(
+      userId,
+      'MODERATION_AI_FALLBACK',
+      contentType,
+      contentId,
+      'MEDIUM',
+      { source, reason: safetyResult.ai_fallback_reason || null }
+    );
+  }
 
 
   // ==========================================================
@@ -63,7 +77,10 @@ async function monitorContent(
         userId,
         'warning',
         reason,
-        contentId
+        contentId,
+        false,
+        contentType,
+        severity
       );
 
     } else {
@@ -74,7 +91,10 @@ async function monitorContent(
         userId,
         'removal',
         reason,
-        contentId
+        contentId,
+        false,
+        contentType,
+        severity
       );
     }
 
@@ -102,7 +122,7 @@ async function monitorContent(
       contentType,
       contentId,
       severity,
-      { reason, source }
+      { reason, source, ai_fallback: Boolean(safetyResult.ai_fallback) }
     );
   }
 
@@ -112,6 +132,7 @@ async function monitorContent(
     severity,
     reason,
     source,
+    aiFallback: Boolean(safetyResult.ai_fallback),
     matchedTerms: safetyResult.matchedTerms,
     sentimentScore: safetyResult.sentimentScore
   };
@@ -127,11 +148,26 @@ async function escalateUser(
   level,
   reason,
   contentId = null,
-  skipScoreUpdate = false
+  skipScoreUpdate = false,
+  contentType = null,
+  severity = 'HIGH'
 ) {
 
+  if (level === 'suspension') {
+    const [targetRows] = await query(
+      'SELECT role FROM users WHERE id = ?',
+      [userId]
+    );
+    if (!targetRows[0]) {
+      throw AppError.notFound('User not found for safety suspension');
+    }
+    if (targetRows[0].role === ROLES.SUPER_ADMIN) {
+      throw AppError.forbidden('Safety moderation cannot suspend a Super Admin');
+    }
+  }
+
   const [userRows] = await query(
-    'SELECT anonymous_id FROM profiles WHERE user_id = ?',
+    'SELECT anonymous_id, department FROM profiles WHERE user_id = ?',
     [userId]
   );
 
@@ -199,33 +235,10 @@ async function escalateUser(
     scoreChange =
       SCORE_CHANGES.suspension;
 
-    await suspendUser(
-      userId,
-      24
-    );
-
-    await trustService.handleTrustEvent(
-      userId,
-      'SUSPENSION'
-    );
-
-
-    // Invalidate JWT sessions by blacklisting this user_id
-
     const authService =
       require('../auth/auth.service');
 
-    const alreadyBlacklisted =
-      await authService.isUserBlacklisted(userId);
-
-
-    if (!alreadyBlacklisted) {
-
-      await authService.blacklistUser(
-        userId
-      );
-    }
-
+    await authService.suspendUserAndInvalidateSessions(userId, 24, reason);
 
     // Emit socket event
 
@@ -244,7 +257,22 @@ async function escalateUser(
             'Your account has been suspended for 24 hours due to a safety violation.'
         }
       );
+      io.in(anonId).disconnectSockets(true);
     }
+
+    await trustService.handleTrustEvent(
+      userId,
+      'SUSPENSION'
+    );
+  }
+
+  if (contentId && contentType && ['warning', 'removal', 'suspension'].includes(level)) {
+    await addViolationRecord(
+      userId,
+      `${contentType}_violation`,
+      severity,
+      contentId
+    );
   }
 
 
@@ -296,25 +324,15 @@ async function escalateUser(
 
   // 5. Trigger Socket Alert for HIGH severity
 
-  const { getIO } =
+  const { emitAdminEvent } =
     require('../../config/socket.config');
-
-  const io = getIO();
-
-
-  if (io) {
-
-    io.to('admin_room').emit(
-      'safety:alert',
-      {
-        anonymous_id: anonId,
-        content_type: 'escalation',
-        severity: 'HIGH',
-        escalation_level: level,
-        timestamp: new Date()
-      }
-    );
-  }
+  emitAdminEvent('safety:alert', {
+    anonymous_id: anonId,
+    content_type: 'escalation',
+    severity: 'HIGH',
+    escalation_level: level,
+    timestamp: new Date()
+  }, userRows[0]?.department);
 }
 
 
@@ -346,7 +364,7 @@ async function updateBehaviorScore(
 
 
   const [rows] = await query(
-    'SELECT behavior_score, anonymous_id FROM profiles WHERE user_id = ?',
+    'SELECT behavior_score, anonymous_id, department FROM profiles WHERE user_id = ?',
     [userId]
   );
 
@@ -379,23 +397,13 @@ async function updateBehaviorScore(
 
   if (newScore < 30) {
 
-    const { getIO } =
+    const { emitAdminEvent } =
       require('../../config/socket.config');
-
-    const io = getIO();
-
-
-    if (io) {
-
-      io.to('admin_room').emit(
-        'safety:low_score',
-        {
-          anonymous_id: anonId,
-          behavior_score: newScore,
-          timestamp: new Date()
-        }
-      );
-    }
+    emitAdminEvent('safety:low_score', {
+      anonymous_id: anonId,
+      behavior_score: newScore,
+      timestamp: new Date()
+    }, rows[0]?.department);
   }
 }
 
@@ -414,7 +422,7 @@ async function addToModerationQueue(
 ) {
 
   const [userRows] = await query(
-    'SELECT anonymous_id FROM profiles WHERE user_id = ?',
+    'SELECT anonymous_id, department FROM profiles WHERE user_id = ?',
     [userId]
   );
 
@@ -438,56 +446,20 @@ async function addToModerationQueue(
 
   // Emit real-time alert to admins
 
-  const { getIO } =
+  const { emitAdminEvent } =
     require('../../config/socket.config');
-
-  const io = getIO();
-
-
-  if (io) {
-
-    io.to('admin_room').emit(
-      'admin:new_moderation',
-      {
-        id: result.insertId,
-        content_type: contentType,
-        content_id: contentId,
-        content_text: text,
-        user_id: userId,
-        anonymous_id: anonId || null,
-        ai_severity: severity,
-        ai_reason: reason,
-        status: 'pending',
-        created_at: new Date()
-      }
-    );
-  }
-}
-
-
-// ============================================================
-// 9. USER SUSPENSION
-// ============================================================
-
-async function suspendUser(
-  userId,
-  hours
-) {
-
-  const suspensionUntil =
-    new Date(
-      Date.now() +
-      hours * 60 * 60 * 1000
-    );
-
-
-  await query(
-    'UPDATE users SET is_locked = 1, lock_until = ? WHERE id = ?',
-    [
-      suspensionUntil,
-      userId
-    ]
-  );
+  emitAdminEvent('admin:new_moderation', {
+    id: result.insertId,
+    content_type: contentType,
+    content_id: contentId,
+    content_text: text,
+    user_id: userId,
+    anonymous_id: anonId || null,
+    ai_severity: severity,
+    ai_reason: reason,
+    status: 'pending',
+    created_at: new Date()
+  }, userRows[0]?.department);
 }
 
 
@@ -574,19 +546,39 @@ async function getBehaviorScore(
 async function addViolationRecord(
   userId,
   violationType,
-  severity
+  severity,
+  messageLink = null
 ) {
-
-  const [result] = await query(
-    'INSERT INTO violation_history (user_id, violation_type, severity) VALUES (?, ?, ?)',
-    [
-      userId,
-      violationType,
-      severity
-    ]
-  );
-
-  return result;
+  const sourceKey = messageLink === null || messageLink === undefined
+    ? null
+    : `${userId}:${violationType}:${messageLink}`;
+  try {
+    const [result] = await query(
+      `INSERT INTO violation_history
+         (user_id, violation_type, severity, message_link, source_key)
+       VALUES (?, ?, ?, ?, ?)`,
+      [userId, violationType, severity, messageLink, sourceKey]
+    );
+    const [[profile]] = await query(
+      'SELECT anonymous_id, department FROM profiles WHERE user_id = ?',
+      [userId]
+    );
+    const { emitAdminEvent } = require('../../config/socket.config');
+    emitAdminEvent('admin:new_violation', {
+      id: result.insertId,
+      user_id: userId,
+      anonymous_id: profile?.anonymous_id || null,
+      violation_type: violationType,
+      severity,
+      created_at: new Date(),
+    }, profile?.department);
+    return result;
+  } catch (error) {
+    if (error.code === 'ER_DUP_ENTRY' && sourceKey !== null) {
+      return { insertId: null, duplicate: true };
+    }
+    throw error;
+  }
 }
 
 

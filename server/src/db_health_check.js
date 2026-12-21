@@ -5,7 +5,8 @@ const env = require('./config/env.config');
 const REQUIRED_TABLES = [
   'users', 'profiles', 'anonymous_id_map', 'chat_requests', 'feedback', 
   'chat_messages', 'mood_entries', 'scheduled_tasks',
-  'blacklisted_tokens', 'notifications', 'trust_scores', 'violation_history', 'peer_matches'
+  'blacklisted_tokens', 'notifications', 'trust_scores', 'violation_history', 'peer_matches',
+  'moderation_settings'
 ];
 
 async function runHealthCheck() {
@@ -45,7 +46,7 @@ async function runHealthCheck() {
       if (colData.length) {
         console.log(`  [USERS] role ENUM defined as: ${colData[0].Type}`);
         const type = colData[0].Type;
-        const expectedRoles = ['student', 'faculty', 'admin', 'super_admin'];
+        const expectedRoles = ['student', 'faculty', 'admin', 'department_admin', 'super_admin'];
         if (!expectedRoles.every(role => type.includes(role))) {
           console.log(`    ❌ Role ENUM does not contain exactly the supported application roles`);
         } else {

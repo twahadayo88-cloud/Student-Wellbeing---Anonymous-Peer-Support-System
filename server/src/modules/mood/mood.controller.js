@@ -1,6 +1,7 @@
 const moodService = require('./mood.service');
 const asyncHandler = require('../../utils/asyncHandler');
 const AppError = require('../../utils/AppError');
+const { parseDateRange } = require('../../utils/dateRange');
 
 exports.submitCheckIn = asyncHandler(async (req, res) => {
   const { mood_score, note } = req.body;
@@ -69,11 +70,14 @@ exports.getRecommendationContext = asyncHandler(async (req, res) => {
 
 exports.getAggregatedTrends = asyncHandler(async (req, res) => {
   // Double-check: restrictTo middleware already enforces this, but belt-and-braces.
-  if (req.user.role !== 'admin' && req.user.role !== 'super_admin') {
-    throw AppError.forbidden('Aggregated mood trends are restricted to Admin and Super Admin only.');
+  if (!['admin', 'department_admin', 'super_admin'].includes(req.user.role)) {
+    throw AppError.forbidden('Aggregated mood trends are restricted to authorized administrators.');
   }
 
-  const trends = await moodService.getAggregatedTrendsByDepartment();
+  const trends = await moodService.getAggregatedTrendsByDepartment(
+    req.departmentScope,
+    parseDateRange(req.query)
+  );
 
   return res.status(200).json({
     success: true,

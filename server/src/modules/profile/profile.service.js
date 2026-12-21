@@ -169,7 +169,7 @@ async function updateProfile(userId, updates, role) {
     setClauses.push('skills = ?');
     params.push(JSON.stringify(skills));
   }
-  if (department !== undefined) {
+  if (department !== undefined && role !== 'department_admin') {
     setClauses.push('department = ?');
     params.push(department);
   }
@@ -278,17 +278,37 @@ async function updateConsent(userId, updates) {
  * @param {number} userId
  */
 async function deleteUserAccount(userId) {
-  // Mark users table
-  await query(
-    'UPDATE users SET deletion_scheduled_at = DATE_ADD(NOW(), INTERVAL 72 HOUR) WHERE id = ?',
-    [userId]
-  );
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [users] = await connection.execute(
+      'SELECT id FROM users WHERE id = ? FOR UPDATE',
+      [userId]
+    );
+    if (!users.length) throw AppError.notFound('User not found.');
 
-  // Mark profiles table
-  await query(
-    'UPDATE profiles SET deletion_scheduled_at = DATE_ADD(NOW(), INTERVAL 72 HOUR) WHERE user_id = ?',
-    [userId]
-  );
+    await connection.execute(
+      'UPDATE users SET deletion_scheduled_at = COALESCE(deletion_scheduled_at, DATE_ADD(NOW(), INTERVAL 72 HOUR)) WHERE id = ?',
+      [userId]
+    );
+    const [[user]] = await connection.execute(
+      'SELECT deletion_scheduled_at FROM users WHERE id = ?',
+      [userId]
+    );
+    await connection.execute(
+      'UPDATE profiles SET deletion_scheduled_at = ? WHERE user_id = ?',
+      [user.deletion_scheduled_at, userId]
+    );
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+
+  const { disconnectUserSockets } = require('../../config/socket.config');
+  disconnectUserSockets(userId);
 }
 
 /**
@@ -297,8 +317,29 @@ async function deleteUserAccount(userId) {
  * @param {number} userId
  */
 async function cancelDeletion(userId) {
-  await query('UPDATE users SET deletion_scheduled_at = NULL, deletion_warning_sent_at = NULL WHERE id = ?', [userId]);
-  await query('UPDATE profiles SET deletion_scheduled_at = NULL WHERE user_id = ?', [userId]);
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [users] = await connection.execute(
+      'SELECT id FROM users WHERE id = ? FOR UPDATE',
+      [userId]
+    );
+    if (!users.length) throw AppError.notFound('User not found.');
+    await connection.execute(
+      'UPDATE users SET deletion_scheduled_at = NULL, deletion_warning_sent_at = NULL WHERE id = ?',
+      [userId]
+    );
+    await connection.execute(
+      'UPDATE profiles SET deletion_scheduled_at = NULL WHERE user_id = ?',
+      [userId]
+    );
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
 }
 
 /**

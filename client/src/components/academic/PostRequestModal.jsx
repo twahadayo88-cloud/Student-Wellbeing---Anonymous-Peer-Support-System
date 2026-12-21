@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
+import PropTypes from 'prop-types';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import { X, Send, AlertTriangle, ShieldCheck } from 'lucide-react';
+import { X, Send, ShieldCheck } from 'lucide-react';
 
 const PostRequestModal = ({ isOpen, onClose, onSubmit }) => {
   const shouldReduceMotion = useReducedMotion();
@@ -46,17 +47,16 @@ const PostRequestModal = ({ isOpen, onClose, onSubmit }) => {
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={shouldReduceMotion ? undefined : { opacity: 0, scale: 0.99, y: 4 }}
         transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18, ease: 'easeOut' }}
-        className="bg-[var(--canvas-card)] rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border border-[var(--border-subtle)]"
+        className="max-h-[calc(100vh-2rem)] w-full max-w-lg overflow-y-auto rounded-3xl border border-eucalyptus-400/30 bg-[#FAF8F2]/98 shadow-2xl dark:border-eucalyptus-400/20 dark:bg-surface-900/98"
       >
         <div
-          className="p-5 flex justify-between items-center text-white"
-          style={{ background: 'linear-gradient(135deg, var(--brand-from), var(--brand-via), var(--brand-to))' }}
+          className="flex items-center justify-between border-b border-eucalyptus-400/20 bg-eucalyptus-100/70 p-5 text-surface-900 dark:border-eucalyptus-400/15 dark:bg-eucalyptus-500/10 dark:text-white"
         >
           <div>
-            <h2 className="text-lg font-extrabold tracking-tight">Post Academic Request</h2>
-            <p className="text-white/80 text-xs font-medium">Connect anonymously with peer helpers</p>
+            <h2 className="font-display text-lg font-bold tracking-tight">Post Academic Request</h2>
+            <p className="text-xs font-medium text-surface-600 dark:text-surface-400">Connect anonymously with peer helpers</p>
           </div>
-          <button onClick={onClose} className="text-white/80 hover:text-white transition-colors p-1 rounded-lg hover:bg-white/10">
+          <button onClick={onClose} aria-label="Close post request" className="flex h-9 w-9 items-center justify-center rounded-xl border border-eucalyptus-400/30 bg-white/70 text-surface-600 transition-colors hover:border-eucalyptus-500 hover:text-surface-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-eucalyptus-500 dark:border-eucalyptus-400/20 dark:bg-surface-800 dark:text-surface-300 dark:hover:text-white">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -122,8 +122,8 @@ const PostRequestModal = ({ isOpen, onClose, onSubmit }) => {
             />
           </div>
 
-          <div className="bg-eucalyptus-500/10 dark:bg-eucalyptus-500/15 border border-eucalyptus-500/25 p-3.5 rounded-xl flex items-start space-x-3">
-            <ShieldCheck className="w-5 h-5 text-moss-600 dark:text-eucalyptus-400 shrink-0 mt-0.5" />
+          <div className="flex items-start space-x-3 rounded-xl border border-eucalyptus-400/30 bg-eucalyptus-50/70 p-3.5 dark:border-eucalyptus-400/20 dark:bg-eucalyptus-500/10">
+            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-eucalyptus-700 dark:text-eucalyptus-300" />
             <div className="text-xs text-[var(--text-primary)] leading-relaxed">
               <span className="font-bold text-moss-700 dark:text-eucalyptus-300">AI Safety Check:</span> All posts are scanned for safety. Academic integrity is strictly upheld.
             </div>
@@ -158,6 +158,12 @@ const PostRequestModal = ({ isOpen, onClose, onSubmit }) => {
     )}
     </AnimatePresence>
   );
+};
+
+PostRequestModal.propTypes = {
+  isOpen: PropTypes.bool,
+  onClose: PropTypes.func.isRequired,
+  onSubmit: PropTypes.func.isRequired,
 };
 
 export default PostRequestModal;

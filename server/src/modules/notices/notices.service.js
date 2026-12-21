@@ -2,6 +2,7 @@ const { query } = require('../../config/db.config');
 const { getIO } = require('../../config/socket.config');
 const contentSafety = require('../../services/contentSafety.service');
 const AppError = require('../../utils/AppError');
+const safetyService = require('../safety/safety.service');
 
 const NOTICE_CATEGORIES = ['study_groups', 'lost_found', 'events', 'announcements'];
 const PHONE_PATTERN = /(?:\+?\d[\d\s().-]{7,}\d)/;
@@ -83,6 +84,14 @@ async function createPost(user, input) {
   };
   if (status !== 'published') {
     await addModerationItem(post.id, user.user_id, `${input.title}\n${input.body}`, safety.severity, safety.matchedTerms.join(', '));
+    if (status === 'rejected') {
+      await safetyService.addViolationRecord(
+        user.user_id,
+        'notice_post_violation',
+        safety.severity.toUpperCase(),
+        post.id
+      );
+    }
   } else if (isOfficial) {
     await notifyDepartment(authorProfile.department, post);
   }
@@ -291,6 +300,14 @@ async function reviewPost(postId, facultyId, decision, note) {
     [decision === 'publish' ? 'approved' : 'rejected', facultyId, postId]
   );
   await query("UPDATE notice_appeals SET status = 'reviewed' WHERE post_id = ? AND status = 'pending'", [postId]);
+  if (decision === 'reject') {
+    await safetyService.addViolationRecord(
+      post.user_id,
+      'notice_post_violation',
+      String(post.severity || 'MEDIUM').toUpperCase(),
+      postId
+    );
+  }
   if (status === 'published' && post.is_official) {
     const [[profile]] = await query('SELECT department FROM profiles WHERE user_id = ?', [post.user_id]);
     await notifyDepartment(profile?.department, post);

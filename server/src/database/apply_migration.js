@@ -11,7 +11,7 @@ const REQUIRED_TABLES = [
   'blacklisted_tokens', 'notifications', 'trust_scores', 'violation_history', 'peer_matches', 'broadcasts',
   'reports', 'complaint_history', 'resources', 'resource_reviews', 'resource_bookmarks',
   'notice_posts', 'notice_post_reports', 'notice_reactions', 'notice_saves', 'notice_appeals',
-  'moderation_rules', 'policy_reviews', 'trust_score_history', 'trust_score_components',
+  'moderation_rules', 'moderation_settings', 'policy_reviews', 'trust_score_history', 'trust_score_components',
   'badge_tiers', 'monthly_leaderboard'
 ];
 
@@ -67,6 +67,13 @@ async function applyMigrations() {
     });
     
     console.log('✅ Connected to Database');
+
+    const [roleColumn] = await connection.query("SHOW COLUMNS FROM users LIKE 'role'");
+    if (!String(roleColumn[0]?.Type || '').includes("'department_admin'")) {
+      await connection.query(
+        "ALTER TABLE users MODIFY COLUMN role ENUM('student','faculty','admin','department_admin','super_admin') DEFAULT 'student'"
+      );
+    }
 
     // Shared safety infrastructure used by moderation, notifications, and
     // anonymous-ID rotation must exist before feature modules query it.
@@ -137,6 +144,20 @@ async function applyMigrations() {
         FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL,
         UNIQUE KEY uniq_moderation_rule_term (term)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    `);
+
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS moderation_settings (
+        setting_key VARCHAR(64) PRIMARY KEY,
+        setting_value DECIMAL(4,3) NOT NULL,
+        updated_by INT NULL,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    `);
+    await connection.query(`
+      INSERT IGNORE INTO moderation_settings (setting_key, setting_value)
+      VALUES ('ai_abuse_threshold', 0.700)
     `);
 
     await connection.query(`
@@ -497,6 +518,10 @@ async function applyMigrations() {
       console.log('⚙️ Patching `users` table... Adding `last_login` column');
       await connection.query('ALTER TABLE users ADD COLUMN last_login DATETIME NULL');
     }
+    if (!userColNames.includes('session_version')) {
+      console.log('⚙️ Patching `users` table... Adding `session_version` column');
+      await connection.query('ALTER TABLE users ADD COLUMN session_version INT NOT NULL DEFAULT 0');
+    }
 
     // ─── VIOLATION HISTORY TABLE ───
     await connection.query(`
@@ -506,10 +531,25 @@ async function applyMigrations() {
         violation_type VARCHAR(100) NOT NULL,
         severity ENUM('LOW', 'MEDIUM', 'HIGH') DEFAULT 'LOW',
         message_link INT NULL,
+        source_key VARCHAR(191) NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uniq_violation_history_source_key (source_key),
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
     `);
+
+    const [violationCols] = await connection.query('SHOW COLUMNS FROM violation_history');
+    const violationColNames = violationCols.map(column => column.Field);
+    if (!violationColNames.includes('message_link')) {
+      await connection.query('ALTER TABLE violation_history ADD COLUMN message_link INT NULL');
+    }
+    if (!violationColNames.includes('source_key')) {
+      await connection.query('ALTER TABLE violation_history ADD COLUMN source_key VARCHAR(191) NULL');
+    }
+    const [violationIndexes] = await connection.query('SHOW INDEX FROM violation_history');
+    if (!violationIndexes.some(index => index.Key_name === 'uniq_violation_history_source_key')) {
+      await connection.query('ALTER TABLE violation_history ADD UNIQUE KEY uniq_violation_history_source_key (source_key)');
+    }
 
     // ─── ESCALATION RECORDS TABLE ───
     await connection.query(`
@@ -570,6 +610,19 @@ async function applyMigrations() {
       await connection.query('ALTER TABLE blacklisted_tokens ADD COLUMN user_id INT NULL AFTER id');
       console.log('  -> Applied: ALTER TABLE blacklisted_tokens ADD COLUMN user_id INT NULL');
     }
+
+    // Convert legacy user-wide blacklist rows into durable session-version revocations.
+    await connection.query(`
+      UPDATE users u
+      JOIN (
+        SELECT DISTINCT user_id
+        FROM blacklisted_tokens
+        WHERE user_id IS NOT NULL
+      ) revoked ON revoked.user_id = u.id
+      SET u.session_version = COALESCE(u.session_version, 0) + 1
+      WHERE COALESCE(u.role, '') <> 'super_admin'
+    `);
+    await connection.query('DELETE FROM blacklisted_tokens WHERE user_id IS NOT NULL');
 
     // ─── TRUST SCORE HISTORY TABLE ───
     await connection.query(`

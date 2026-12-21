@@ -32,6 +32,11 @@ const state = {
   resources: [],
   auditLogs: [],
   complaintHistory: [],
+  escalationRecords: [
+    { id: 1, user_id: 10, anonymous_id: 'CalmOwl#1001', level: 'warning', reason: 'First review', content_ref: 'a', created_at: new Date('2026-01-01T00:00:00Z') },
+    { id: 2, user_id: 11, anonymous_id: 'BrightFox#1002', level: 'suspension', reason: 'Repeated reports', content_ref: 'b', created_at: new Date('2026-01-02T00:00:00Z') },
+    { id: 3, user_id: 10, anonymous_id: 'CalmOwl#1001', level: 'identity_reveal', reason: 'Approved request', content_ref: 'c', created_at: new Date('2026-01-03T00:00:00Z') },
+  ],
   nextReportId: 1,
   nextModId: 1,
   nextHistoryId: 1,
@@ -44,9 +49,25 @@ function handleSql(sql, params = []) {
   if (normalized.includes('FROM badge_tiers')) return [[]];
   if (normalized.includes('FROM trust_score')) return [[]];
 
-  if (normalized.startsWith('SELECT anonymous_id FROM profiles WHERE user_id = ?')) {
+  if (normalized.startsWith('SELECT anonymous_id FROM profiles WHERE user_id = ?')
+      || normalized.startsWith('SELECT anonymous_id, department FROM profiles WHERE user_id = ?')) {
     const profile = state.profiles.find(row => row.user_id === params[0]);
-    return [profile ? [{ anonymous_id: profile.anonymous_id }] : []];
+    return [profile ? [{ anonymous_id: profile.anonymous_id, department: profile.department }] : []];
+  }
+
+  if (normalized.startsWith('SELECT department FROM profiles WHERE user_id = ?')) {
+    const profile = state.profiles.find(row => row.user_id === params[0]);
+    return [profile ? [{ department: profile.department }] : []];
+  }
+
+  if (normalized.startsWith('SELECT u.id, p.department FROM users u')) {
+    const active = state.users
+      .filter(u => u.role === 'faculty' && !u.is_locked)
+      .map(u => ({
+        id: u.id,
+        department: state.profiles.find(profile => profile.user_id === u.id)?.department || null,
+      }));
+    return [active];
   }
 
   if (normalized.startsWith('SELECT id FROM users WHERE role')) {
@@ -155,7 +176,7 @@ function handleSql(sql, params = []) {
     return [{ insertId: state.notifications.length }];
   }
 
-  if (normalized.startsWith("SELECT * FROM moderation_queue WHERE status = 'pending'") && normalized.includes('ORDER BY created_at DESC LIMIT ?')) {
+  if (normalized.startsWith("SELECT mq.* FROM moderation_queue mq WHERE mq.status = 'pending'")) {
     let rows = state.moderationQueue.filter(q => q.status === 'pending');
     if (normalized.includes("content_type <> 'complaint' OR EXISTS")) {
       rows = rows.filter(item => item.content_type !== 'complaint' || state.reports.some(report =>
@@ -166,15 +187,15 @@ function handleSql(sql, params = []) {
       rows = rows.filter(q => q.content_type === source);
     }
     if (normalized.includes('ai_severity = ?')) {
-      const severity = params[params.length - 2];
+      const severity = params[params.length - 1];
       rows = rows.filter(q => q.ai_severity === severity);
     }
     return [rows];
   }
 
-  if (normalized.startsWith('SELECT content_type, COUNT(*) AS count FROM moderation_queue') ||
-      normalized.startsWith('SELECT ai_severity, COUNT(*) AS count FROM moderation_queue')) {
-    const isSource = normalized.startsWith('SELECT content_type');
+  if (normalized.startsWith('SELECT mq.content_type, COUNT(*) AS count FROM moderation_queue mq') ||
+      normalized.startsWith('SELECT mq.ai_severity, COUNT(*) AS count FROM moderation_queue mq')) {
+    const isSource = normalized.startsWith('SELECT mq.content_type');
     const key = isSource ? 'content_type' : 'ai_severity';
     const counts = new Map();
     for (const q of state.moderationQueue.filter(q => q.status === 'pending')) {
@@ -185,7 +206,39 @@ function handleSql(sql, params = []) {
       : { ai_severity: value, count })];
   }
 
-  if (normalized.startsWith('SELECT * FROM escalation_records ORDER BY created_at DESC')) return [[]];
+  if (normalized.startsWith('SELECT COUNT(*) AS total FROM escalation_records er')) {
+    let rows = state.escalationRecords;
+    if (normalized.includes('p.department = ?')) {
+      rows = rows.filter(record => state.profiles.some(profile =>
+        profile.user_id === record.user_id && profile.department === params[0]));
+    }
+    if (normalized.includes("er.level <> 'identity_reveal'")) {
+      rows = rows.filter(record => record.level !== 'identity_reveal');
+    }
+    if (normalized.includes('er.level = ?')) {
+      rows = rows.filter(record => record.level === params[params.length - 1]);
+    }
+    return [[{ total: rows.length }]];
+  }
+
+  if (normalized.startsWith('SELECT er.* FROM escalation_records er')) {
+    let rows = state.escalationRecords;
+    if (normalized.includes('p.department = ?')) {
+      rows = rows.filter(record => state.profiles.some(profile =>
+        profile.user_id === record.user_id && profile.department === params[0]));
+    }
+    if (normalized.includes("er.level <> 'identity_reveal'")) {
+      rows = rows.filter(record => record.level !== 'identity_reveal');
+    }
+    if (normalized.includes('er.level = ?')) {
+      rows = rows.filter(record => record.level === params[params.length - 1]);
+    }
+    const pagination = normalized.match(/LIMIT (\d+) OFFSET (\d+)$/);
+    const limit = Number(pagination[1]);
+    const offset = Number(pagination[2]);
+    rows = rows.slice().sort((a, b) => b.created_at - a.created_at).slice(offset, offset + limit);
+    return [rows];
+  }
 
   if (normalized.startsWith('SELECT user_id, anonymous_id, behavior_score FROM profiles WHERE behavior_score < 30')) {
     return [state.profiles.filter(p => p.behavior_score < 30).map(p => ({ user_id: p.user_id, anonymous_id: p.anonymous_id, behavior_score: p.behavior_score }))];
@@ -194,6 +247,45 @@ function handleSql(sql, params = []) {
   if (normalized.startsWith('SELECT COUNT(*) as total FROM users')) {
     const total = normalized.includes('role !=') ? state.users.filter(u => u.role !== 'super_admin').length : state.users.length;
     return [[{ total }]];
+  }
+
+  if (normalized.startsWith('INSERT INTO audit_logs')) {
+    const [user_id, action, target_type, target_id, severity, details] = params;
+    state.auditLogs.push({ user_id, action, target_type, target_id, severity, details });
+    return [{ insertId: state.auditLogs.length }];
+  }
+
+  if (normalized.includes('FROM audit_logs a')) {
+    state.lastAuditSql = normalized;
+    let rows = state.auditLogs.map(log => {
+      const targetUserId = log.target_type === 'user' && /^\d+$/.test(String(log.target_id))
+        ? Number(log.target_id)
+        : null;
+      const scopedUserId = targetUserId || log.user_id;
+      return {
+        ...log,
+        anonymous_id: state.profiles.find(profile => profile.user_id === scopedUserId)?.anonymous_id || null,
+        actor_anonymous_id: state.profiles.find(profile => profile.user_id === log.user_id)?.anonymous_id || null,
+        actor_role: state.users.find(user => user.id === log.user_id)?.role || null,
+        target_anonymous_id: state.profiles.find(profile => profile.user_id === targetUserId)?.anonymous_id || null,
+        target_role: state.users.find(user => user.id === targetUserId)?.role || null,
+      };
+    });
+    if (normalized.includes('scoped_profile.department = ?')) {
+      rows = rows.filter(log => {
+        const targetUserId = log.target_type === 'user' && /^\d+$/.test(String(log.target_id))
+          ? Number(log.target_id)
+          : null;
+        const scopedUserId = targetUserId || log.user_id;
+        return state.profiles.find(profile => profile.user_id === scopedUserId)?.department === params[0];
+      });
+    }
+    return [rows];
+  }
+
+  if (normalized.startsWith('SELECT u.id,') && normalized.includes('FROM users u') && normalized.includes('LEFT JOIN badge_tiers')) {
+    state.lastUserListSql = normalized;
+    return [[{ id: 10, role: 'student', is_locked: 0, anonymous_id: 'CalmOwl#1001', department: 'CS', behavior_score: 82 }]];
   }
 
   if (normalized.startsWith('SELECT COUNT(*) as total FROM violation_history')) return [[{ total: 0 }]];
@@ -214,7 +306,12 @@ dbConfig.pool.getConnection = async () => ({
 });
 
 const socketConfigPath = require.resolve('../config/socket.config');
-require.cache[socketConfigPath] = { id: socketConfigPath, filename: socketConfigPath, loaded: true, exports: { getIO: () => null } };
+require.cache[socketConfigPath] = {
+  id: socketConfigPath,
+  filename: socketConfigPath,
+  loaded: true,
+  exports: { getIO: () => null, emitAdminEvent: () => {} },
+};
 
 // ─── Controllers under test ─────────────────────────────────────────────────
 const safetyController = require('../modules/safety/safety.controller');
@@ -234,6 +331,40 @@ function mockRes() {
 async function flush() { await new Promise(resolve => setImmediate(resolve)); }
 
 const CLIENT_SRC = path.join(__dirname, '..', '..', '..', 'client', 'src');
+
+test('audit logs return actor and target pseudonyms independently', async () => {
+  state.auditLogs.push({
+    id: 99991,
+    user_id: 30,
+    action: 'UPDATE_ROLE',
+    target_type: 'user',
+    target_id: '10',
+    severity: 'LOW',
+    details: null,
+    created_at: new Date('2026-02-01T10:00:00Z'),
+  });
+
+  const logs = await adminService.getAuditLogs('CS');
+  const log = logs.find(entry => entry.id === 99991);
+
+  assert.ok(log);
+  assert.equal(log.actor_anonymous_id, 'AdminA#3001');
+  assert.equal(log.actor_role, 'admin');
+  assert.equal(log.target_anonymous_id, 'CalmOwl#1001');
+  assert.equal(log.target_role, 'student');
+  assert.equal(log.anonymous_id, 'CalmOwl#1001');
+  assert.match(state.lastAuditSql, /actor_profile\.anonymous_id AS actor_anonymous_id/);
+  assert.match(state.lastAuditSql, /target_profile\.anonymous_id AS target_anonymous_id/);
+  assert.match(state.lastAuditSql, /scoped_profile\.department = \?/);
+});
+
+test('Admin user records include the behavior score needed for an informed override', async () => {
+  const users = await adminService.getAllUsers('CS');
+
+  assert.equal(users[0].behavior_score, 82);
+  assert.match(state.lastUserListSql, /p\.behavior_score/);
+  assert.match(state.lastUserListSql, /WHERE p\.department = \?/);
+});
 
 test('Module 6: no counselor_admin anywhere in the codebase', () => {
   const serverRoot = path.join(__dirname, '..');
@@ -255,7 +386,7 @@ test('Module 6: no counselor_admin anywhere in the codebase', () => {
   assert.deepEqual(offenders, [], 'counselor_admin must be fully removed');
 
   const schema = fs.readFileSync(path.join(__dirname, '..', '..', 'database_schema.sql'), 'utf8');
-  assert.match(schema, /`role` enum\('student','faculty','admin','super_admin'\)/);
+  assert.match(schema, /`role` enum\('student','faculty','admin','department_admin','super_admin'\)/);
 });
 
 test('Module 6: no SOS remnants in server or client source', () => {
@@ -334,6 +465,32 @@ test('Module 6: moderation facets surface source modules and severities', async 
   assert.ok(severities.some(s => s.ai_severity === 'MEDIUM' && s.count === 2));
 });
 
+test('Module 6: escalation history is paginated, filterable, and department-scoped', async () => {
+  const filtered = mockRes();
+  await safetyController.getEscalationHistory({
+    query: { page: '1', limit: '1', level: 'suspension' },
+    departmentScope: null,
+  }, filtered);
+  await flush();
+  assert.equal(filtered.body.data.records.length, 1);
+  assert.equal(filtered.body.data.records[0].level, 'suspension');
+  assert.deepEqual(filtered.body.data.pagination, {
+    page: 1,
+    limit: 1,
+    totalRecords: 1,
+    totalPages: 1,
+  });
+
+  const scoped = mockRes();
+  await safetyController.getEscalationHistory({
+    query: { page: '1', limit: '100' },
+    departmentScope: 'CS',
+  }, scoped);
+  await flush();
+  assert.equal(scoped.body.data.records.length, 2);
+  assert.ok(scoped.body.data.records.every(record => record.level !== 'identity_reveal'));
+});
+
 test('Module 6: Higher Authority complaint workflow — faculty escalates, admin sees only Level 2', async () => {
   const complaintId = await complaintService.createComplaint(10, 11, 'harassment', 'Repeated harassment after blocking attempts.', null, false);
   // faculty 20 resolves directly first case
@@ -356,7 +513,7 @@ test('Module 6: mood aggregated trends endpoint is admin-only guarded', () => {
   const moodController = require('../modules/mood/mood.controller');
   assert.equal(typeof moodController.getAggregatedTrends, 'function');
   const source = fs.readFileSync(path.join(__dirname, '..', 'modules', 'mood', 'mood.controller.js'), 'utf8');
-  assert.ok(source.includes("req.user.role !== 'admin' && req.user.role !== 'super_admin'"), 'mood trends must double-check admin role');
+  assert.ok(source.includes("!['admin', 'department_admin', 'super_admin'].includes(req.user.role)"), 'mood trends must double-check admin role');
 });
 
 test('Module 6: Admin Panel client shows escalated complaints + permanent history + unified queue with filters', () => {
@@ -382,22 +539,33 @@ test('Module 6: Faculty Portal is separate and loads faculty-only queues', () =>
   assert.ok(adminHasComplaints && facultyHasComplaints, 'faculty and admin views stay separated');
 });
 
+test('Communication REST routes restrict student-only conversation and block/report actions', () => {
+  const routes = fs.readFileSync(path.join(__dirname, '..', 'modules', 'communication', 'communication.routes.js'), 'utf8');
+  assert.match(routes, /router\.get\('\/conversations', restrictTo\('student'\), getConversations\)/);
+  assert.match(routes, /router\.get\('\/conversations\/:id\/messages', restrictTo\('student'\), getMessages\)/);
+  assert.match(routes, /router\.post\('\/messages', restrictTo\('student'\), sendMessage\)/);
+  assert.match(routes, /router\.post\('\/block', restrictTo\('student'\), blockUser\)/);
+  assert.match(routes, /router\.post\('\/report', restrictTo\('student'\), reportUser\)/);
+  assert.match(routes, /router\.get\('\/broadcasts', restrictTo\('student', 'faculty', 'department_admin', 'admin', 'super_admin'\), getBroadcasts\)/);
+});
+
 test('Module 6: leaderboard shows real data or explicit empty/error state — no hard-coded fallback', () => {
   const board = fs.readFileSync(path.join(CLIENT_SRC, 'pages', 'Leaderboard.jsx'), 'utf8');
   assert.ok(board.includes("/trust/leaderboard"), 'leaderboard fetches real data');
   assert.ok(!board.includes('fallbackData'), 'no hard-coded fallback array');
-  assert.ok(board.includes("No rankings available yet."), 'explicit empty state present');
+  assert.ok(board.includes("No rankings available for"), 'selected-month empty state present');
+  assert.ok(board.includes("Rankings are shown only for the selected month."), 'empty state identifies the requested period');
   assert.ok(board.includes("Leaderboard data is unavailable."), 'explicit error state present');
 });
 
 test('Module 6: user management cannot create Super Admins or let department admins grant Admin role', async () => {
   await assert.rejects(
     adminService.updateUserRole(10, 'super_admin', 30, 'admin'),
-    /Only student, faculty, and admin roles/
+    /Only student, faculty, and department_admin roles/
   );
   await assert.rejects(
     adminService.updateUserRole(10, 'admin', 30, 'admin'),
-    /Only a Super Admin can assign the Admin role/
+    /admin accounts are provisioned outside public role management/
   );
   await assert.rejects(
     adminService.updateUserRole(31, 'faculty', 30, 'super_admin'),
@@ -405,6 +573,7 @@ test('Module 6: user management cannot create Super Admins or let department adm
   );
   await adminService.updateUserRole(10, 'faculty', 30, 'admin');
   assert.equal(state.users.find(row => row.id === 10).role, 'faculty');
+  assert.ok(state.auditLogs.some(log => log.action === 'UPDATE_ROLE' && log.user_id === 30));
 });
 
 test('Module 6: flagged resources enter the unified moderation queue', async () => {

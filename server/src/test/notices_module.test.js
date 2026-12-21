@@ -31,6 +31,7 @@ const state = {
   noticeAppeals: [],
   moderationQueue: [],
   notifications: [],
+  violations: [],
   nextPostId: 1,
   nextReportId: 1,
   nextModId: 1,
@@ -75,6 +76,17 @@ function handleSql(sql, params = []) {
       created_at: new Date(),
     });
     return [{ insertId: id }];
+  }
+
+  if (normalized.startsWith('INSERT INTO violation_history')) {
+    const [user_id, violation_type, severity, message_link, source_key] = params;
+    if (state.violations.some(row => row.source_key === source_key)) {
+      const error = new Error('Duplicate violation source key');
+      error.code = 'ER_DUP_ENTRY';
+      throw error;
+    }
+    state.violations.push({ user_id, violation_type, severity, message_link, source_key });
+    return [{ insertId: state.violations.length }];
   }
 
   if (normalized.startsWith('INSERT INTO notifications') && normalized.includes('SELECT')) {
@@ -384,7 +396,7 @@ require.cache[socketConfigPath] = {
   id: socketConfigPath,
   filename: socketConfigPath,
   loaded: true,
-  exports: { getIO: () => null },
+  exports: { getIO: () => null, emitAdminEvent: () => {} },
 };
 
 const noticesService = require('../modules/notices/notices.service');

@@ -1,5 +1,5 @@
 const cron = require('node-cron');
-const { query } = require('../config/db.config');
+const { query, pool } = require('../config/db.config');
 const logger = require('../utils/logger');
 const env = require('../config/env.config');
 const noticesService = require('../modules/notices/notices.service');
@@ -10,6 +10,124 @@ const { getMoodSubjectId } = require('../modules/mood/moodIdentity');
  * ===========================
  * Handles GDPR-style data minimization, account purges, and offer-window enforcement.
  */
+
+async function purgeScheduledAccount(userId) {
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [eligibleUsers] = await connection.execute(
+      'SELECT id FROM users WHERE id = ? AND deletion_scheduled_at < NOW() FOR UPDATE',
+      [userId]
+    );
+    if (!eligibleUsers.length) {
+      await connection.commit();
+      return false;
+    }
+
+    await connection.execute(
+      'DELETE FROM mood_entries WHERE mood_subject_id = ?',
+      [getMoodSubjectId(userId)]
+    );
+    await connection.execute(
+      'DELETE FROM chat_messages WHERE (sender_id = ? OR receiver_id = ?) AND (is_flagged = 0 OR is_flagged IS NULL)',
+      [userId, userId]
+    );
+    await connection.execute(
+      'UPDATE chat_messages SET sender_id = NULL, receiver_id = NULL, is_deleted = 1 WHERE is_flagged = 1 AND (sender_id = ? OR receiver_id = ?)',
+      [userId, userId]
+    );
+    await connection.execute(
+      'UPDATE moderation_queue SET user_id = NULL, anonymous_id = NULL WHERE user_id = ?',
+      [userId]
+    );
+    await connection.execute(
+      `UPDATE complaint_history
+       SET actor_id = NULL,
+           details = JSON_REMOVE(details, '$.faculty_id', '$.reviewer_id', '$.user_id',
+             '$.reporter_id', '$.reported_id', '$.assigned_to')
+       WHERE actor_id = ?
+          OR JSON_EXTRACT(details, '$.faculty_id') = ?
+          OR JSON_EXTRACT(details, '$.reviewer_id') = ?
+          OR JSON_EXTRACT(details, '$.user_id') = ?
+          OR JSON_EXTRACT(details, '$.reporter_id') = ?
+          OR JSON_EXTRACT(details, '$.reported_id') = ?
+          OR JSON_EXTRACT(details, '$.assigned_to') = ?`,
+      [userId, userId, userId, userId, userId, userId, userId]
+    );
+    await connection.execute(
+      'UPDATE reports SET reporter_id = NULL WHERE reporter_id = ?',
+      [userId]
+    );
+    await connection.execute(
+      'UPDATE reports SET reported_id = NULL WHERE reported_id = ?',
+      [userId]
+    );
+    await connection.execute(
+      `UPDATE audit_logs
+       SET user_id = NULL,
+           target_id = IF(target_type = 'user' AND target_id = ?, NULL, target_id),
+           details = JSON_REMOVE(details, '$.email', '$.ip', '$.user_id', '$.target_user_id')
+       WHERE user_id = ? OR (target_type = 'user' AND target_id = ?)`,
+      [String(userId), userId, String(userId)]
+    );
+    await connection.execute(
+      'DELETE FROM users WHERE id = ? AND deletion_scheduled_at < NOW()',
+      [userId]
+    );
+    await connection.commit();
+    return true;
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+async function cleanupExpiredEvidence() {
+  const [expiredEvidence] = await query(`
+    DELETE cm FROM chat_messages cm
+    JOIN moderation_queue mq
+      ON mq.content_type = 'message' AND mq.content_id = cm.id
+    WHERE cm.is_deleted = 1
+      AND mq.status IN ('approved', 'rejected')
+      AND mq.reviewed_at <= DATE_SUB(NOW(), INTERVAL 30 DAY)
+  `);
+  if (expiredEvidence.affectedRows > 0) {
+    logger.info(`Purged ${expiredEvidence.affectedRows} retained chat evidence records`);
+  }
+
+  await query(`
+    UPDATE complaint_history h
+    JOIN reports r ON r.id = h.complaint_id
+    SET h.details = JSON_REMOVE(h.details, '$.evidence_ref')
+    WHERE r.status IN ('resolved', 'rejected', 'dismissed')
+      AND r.resolved_at <= DATE_SUB(NOW(), INTERVAL 30 DAY)
+      AND h.action = 'COMPLAINT_SUBMITTED'
+  `);
+  const [expiredComplaintEvidence] = await query(`
+    UPDATE reports
+    SET reason = '[Complaint evidence redacted after retention period]',
+        evidence_ref = NULL,
+        faculty_note = NULL,
+        is_flagged = 0
+    WHERE status IN ('resolved', 'rejected', 'dismissed')
+      AND resolved_at <= DATE_SUB(NOW(), INTERVAL 30 DAY)
+      AND (evidence_ref IS NOT NULL OR is_flagged = 1)
+  `);
+  if (expiredComplaintEvidence.affectedRows > 0) {
+    logger.info(`Redacted ${expiredComplaintEvidence.affectedRows} closed complaint evidence records`);
+  }
+
+  const [expiredQueueItems] = await query(`
+    DELETE FROM moderation_queue
+    WHERE status IN ('approved', 'rejected')
+      AND reviewed_at <= DATE_SUB(NOW(), INTERVAL 30 DAY)
+  `);
+  if (expiredQueueItems.affectedRows > 0) {
+    logger.info(`Cleared ${expiredQueueItems.affectedRows} reviewed moderation items after retention`);
+  }
+}
 
 function initCronJobs() {
   // ─── 0. Academic Offer Expiry (Every 1 minute) ─────────────────────────────
@@ -137,11 +255,7 @@ function initCronJobs() {
         logger.audit('ACCOUNT_PURGE_STARTED', { action: 'GDPR_HARD_DELETE', targetCount: userIds.length });
 
         for (const uid of userIds) {
-          await query(
-            'DELETE FROM mood_entries WHERE mood_subject_id = ?',
-            [getMoodSubjectId(uid)]
-          );
-          await query('DELETE FROM users WHERE id = ?', [uid]);
+          await purgeScheduledAccount(uid);
         }
         logger.audit('ACCOUNT_PURGE_COMPLETED', { action: 'GDPR_HARD_DELETE_COMPLETE', recordsDeleted: userIds.length });
       }
@@ -246,9 +360,8 @@ function initCronJobs() {
         }
       }
 
-      // B. Moderation queue cleared after 6 months
-      const [modRes] = await query('DELETE FROM moderation_queue WHERE created_at < DATE_SUB(NOW(), INTERVAL 6 MONTH)');
-      if (modRes.affectedRows > 0) logger.info(`Cleared ${modRes.affectedRows} items from moderation queue`);
+      // B. Retain flagged evidence until review closes and for 30 more days.
+      await cleanupExpiredEvidence();
 
       // C. Chat logs auto-delete after 30 days (already handled in task 1, but ensuring consistency)
       // Task 1 already handles chat_messages based on expires_at.
@@ -332,7 +445,15 @@ function initCronJobs() {
     }
   });
 
+  cron.schedule('0 2 * * 1', async () => {
+    try {
+      await require('../modules/admin/admin.service').generateWeeklyPolicyReview();
+    } catch (err) {
+      logger.error('Automated weekly policy review failed', { error: err.message });
+    }
+  });
+
   logger.info('✓ Cleaner cron jobs registered');
 }
 
-module.exports = { initCronJobs };
+module.exports = { initCronJobs, purgeScheduledAccount, cleanupExpiredEvidence };

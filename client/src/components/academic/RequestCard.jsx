@@ -1,15 +1,16 @@
 import React from 'react';
+import PropTypes from 'prop-types';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Clock, Book, AlertCircle, CheckCircle, MessageSquare } from 'lucide-react';
+import { Clock, Book, CheckCircle, MessageSquare } from 'lucide-react';
 import BadgeDisplay from '../trust/BadgeDisplay';
 
 const RequestCard = ({ request, onOfferHelp, onViewDetail, isHelper }) => {
   const shouldReduceMotion = useReducedMotion();
   const urgencyBadges = {
-    low: 'badge-active',
-    medium: 'bg-mist-500/10 text-mist-600 border border-mist-500/20',
-    high: 'badge-pending',
-    critical: 'badge-error animate-pulse'
+    low: 'border-eucalyptus-300 bg-eucalyptus-100 text-eucalyptus-800 dark:border-eucalyptus-700 dark:bg-eucalyptus-500/15 dark:text-eucalyptus-200',
+    medium: 'border-mist-300 bg-mist-100 text-mist-800 dark:border-mist-700 dark:bg-mist-500/15 dark:text-mist-200',
+    high: 'border-mist-400 bg-mist-200 text-mist-900 dark:border-mist-700 dark:bg-mist-500/20 dark:text-mist-100',
+    critical: 'border-soot-300 bg-soot-100 text-soot-800 dark:border-soot-700 dark:bg-soot-500/15 dark:text-soot-200'
   };
 
   const statusColors = {
@@ -31,7 +32,7 @@ const RequestCard = ({ request, onOfferHelp, onViewDetail, isHelper }) => {
       whileHover={shouldReduceMotion ? undefined : { y: -2 }}
       transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.2, ease: 'easeOut' }}
       onClick={() => onViewDetail(request)}
-      className="glass-card rounded-2xl p-5 sm:p-6 hover:border-primary-500/40 hover:shadow-brand transition-all cursor-pointer group flex flex-col justify-between"
+      className="glass-card group flex min-w-0 cursor-pointer flex-col justify-between rounded-2xl border border-eucalyptus-400/25 p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-eucalyptus-500/50 hover:shadow-md dark:border-eucalyptus-400/15 sm:p-6"
     >
       <div>
         <div className="flex justify-between items-start mb-3.5">
@@ -50,27 +51,27 @@ const RequestCard = ({ request, onOfferHelp, onViewDetail, isHelper }) => {
           </div>
         </div>
 
-        <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white mb-1.5 line-clamp-1 group-hover:text-primary-700 dark:group-hover:text-primary-300 transition-colors">
+        <h3 className="mb-1.5 line-clamp-2 font-display text-base font-bold text-surface-900 transition-colors group-hover:text-eucalyptus-700 dark:text-white dark:group-hover:text-eucalyptus-300 sm:text-lg">
           {request.title}
         </h3>
         
-        <div className="flex items-center text-xs text-primary-700 dark:text-primary-300 mb-3 font-semibold">
+        <div className="mb-3 flex items-center text-xs font-semibold text-eucalyptus-700 dark:text-eucalyptus-300">
           <Book className="w-3.5 h-3.5 mr-1.5 shrink-0" />
           <span>{request.subject}</span>
         </div>
 
-        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mb-5 line-clamp-3 leading-relaxed">
+        <p className="mb-5 line-clamp-3 text-xs leading-relaxed text-surface-600 dark:text-surface-300 sm:text-sm">
           {request.description}
         </p>
       </div>
 
-      <div className="flex flex-col items-stretch gap-3 pt-4 border-t border-slate-100 dark:border-white/5">
+      <div className="flex flex-col items-stretch gap-3 border-t border-surface-200 pt-4 dark:border-surface-700">
         <div className="flex min-w-0 items-center space-x-2 text-xs">
-          <div className="w-6 h-6 rounded-lg bg-pink-500/10 border border-pink-500/20 overflow-hidden flex items-center justify-center shrink-0">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-eucalyptus-400/30 bg-eucalyptus-100 dark:border-eucalyptus-400/20 dark:bg-eucalyptus-500/10">
             {dicebearUrl ? (
               <img src={dicebearUrl} alt={request.anonymous_id} className="w-full h-full object-cover" />
             ) : (
-              <span className="font-mono text-xs text-pink-500">PB</span>
+              <span className="font-mono text-xs text-eucalyptus-700 dark:text-eucalyptus-200">PB</span>
             )}
           </div>
           <span className="min-w-0 truncate font-mono text-slate-700 dark:text-slate-300 font-semibold text-xs">
@@ -108,6 +109,23 @@ const RequestCard = ({ request, onOfferHelp, onViewDetail, isHelper }) => {
       </div>
     </motion.div>
   );
+};
+
+RequestCard.propTypes = {
+  request: PropTypes.shape({
+    id: PropTypes.oneOfType([PropTypes.number, PropTypes.string]).isRequired,
+    title: PropTypes.string,
+    subject: PropTypes.string,
+    description: PropTypes.string,
+    urgency: PropTypes.string,
+    status: PropTypes.string,
+    created_at: PropTypes.string,
+    anonymous_id: PropTypes.string,
+    badge_tier: PropTypes.string,
+  }).isRequired,
+  onOfferHelp: PropTypes.func.isRequired,
+  onViewDetail: PropTypes.func.isRequired,
+  isHelper: PropTypes.bool,
 };
 
 export default RequestCard;

@@ -64,9 +64,18 @@ const env = {
   // Keep this key stable; changing it prevents existing mood entries from being
   // associated with their owners for personal history and resource recommendations.
   moodDataSecret: process.env.MOOD_DATA_SECRET || process.env.JWT_SECRET,
+  securityEventHmacKey: process.env.SECURITY_EVENT_HMAC_KEY || process.env.JWT_SECRET,
 
-  // Domain
-  allowedEmailDomain: process.env.ALLOWED_EMAIL_DOMAIN || '',
+  // Domain. Registration is disabled unless at least one exact university
+  // domain is configured; comma-separated values support multiple campuses.
+  allowedEmailDomains: (process.env.ALLOWED_EMAIL_DOMAINS || process.env.ALLOWED_EMAIL_DOMAIN || '')
+    .split(',')
+    .map((domain) => domain.trim().toLowerCase().replace(/^@/, '').replace(/\.$/, ''))
+    .filter(Boolean),
+  allowedEmailDomain: (process.env.ALLOWED_EMAIL_DOMAINS || process.env.ALLOWED_EMAIL_DOMAIN || '')
+    .split(',')
+    .map((domain) => domain.trim().toLowerCase().replace(/^@/, '').replace(/\.$/, ''))
+    .filter(Boolean)[0] || '',
 
   // Email
   smtp: {

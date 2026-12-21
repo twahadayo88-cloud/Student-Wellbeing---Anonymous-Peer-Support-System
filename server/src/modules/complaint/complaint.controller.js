@@ -120,7 +120,7 @@ const reviewLevelOne = asyncHandler(async (req, res) => {
  * Admin/Super Admin sees all Level-2 (escalated) complaints.
  */
 const getEscalated = asyncHandler(async (req, res) => {
-  const rows = await complaintService.getEscalatedComplaints();
+  const rows = await complaintService.getEscalatedComplaints(req.departmentScope);
   return res.status(200).json({ success: true, data: rows });
 });
 
@@ -135,7 +135,7 @@ const resolveComplaint = asyncHandler(async (req, res) => {
     throw AppError.badRequest("action must be 'resolve' or 'reject'.");
   }
   await complaintService.resolveComplaint(
-    complaintId, req.user.user_id, { action, note }
+    complaintId, req.user.user_id, { action, note }, req.departmentScope
   );
   const pastTense = action === 'reject' ? 'rejected' : 'resolved';
   return res.status(200).json({ success: true, message: `Complaint ${pastTense}.` });
@@ -147,7 +147,7 @@ const resolveComplaint = asyncHandler(async (req, res) => {
  */
 const getAuditTrail = asyncHandler(async (req, res) => {
   const complaintId = parsePositiveId(req.params.id, 'complaint ID');
-  const rows = await complaintService.getComplaintAuditTrail(complaintId);
+  const rows = await complaintService.getComplaintAuditTrail(complaintId, req.departmentScope);
   return res.status(200).json({ success: true, data: rows });
 });
 
@@ -161,10 +161,20 @@ const getPermanentHistory = asyncHandler(async (req, res) => {
   const action = typeof req.query.action === 'string' && req.query.action.trim()
     ? req.query.action.trim()
     : null;
-  const limit = req.query.limit ? Number(req.query.limit) : 100;
-  const offset = req.query.offset ? Number(req.query.offset) : 0;
-  const rows = await complaintService.getAllComplaintHistory({ complaintId, action, limit, offset });
-  return res.status(200).json({ success: true, data: rows });
+  const parsedLimit = req.query.limit === undefined ? 100 : Math.trunc(Number(req.query.limit));
+  const parsedOffset = req.query.offset === undefined ? 0 : Math.trunc(Number(req.query.offset));
+  const limit = Number.isFinite(parsedLimit)
+    ? Math.min(Math.max(parsedLimit || 100, 1), 500)
+    : 100;
+  const offset = Number.isFinite(parsedOffset) ? Math.max(parsedOffset || 0, 0) : 0;
+  const rows = await complaintService.getAllComplaintHistory({
+    complaintId, action, limit, offset, department: req.departmentScope
+  });
+  return res.status(200).json({
+    success: true,
+    data: rows,
+    pagination: { limit, offset, has_more: rows.length === limit },
+  });
 });
 
 const getPendingReveals = asyncHandler(async (req, res) => {
@@ -178,7 +188,7 @@ const getPendingReveals = asyncHandler(async (req, res) => {
  */
 const requestReveal = asyncHandler(async (req, res) => {
   const complaintId = parsePositiveId(req.params.id, 'complaint ID');
-  const { justification } = req.body;
+  const justification = req.body?.justification;
   const result = await complaintService.requestIdentityReveal(
     complaintId, req.user.user_id, justification
   );

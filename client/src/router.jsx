@@ -38,7 +38,7 @@ function AppRouter() {
       <Route path="/reset-password" element={<PageWrapper><ResetPassword /></PageWrapper>} />
 
       {/* Protected Routes */}
-      <Route path="/dashboard" element={<PrivateRoute roles={['student', 'faculty', 'admin', 'super_admin']}><PageWrapper><Dashboard /></PageWrapper></PrivateRoute>} />
+      <Route path="/dashboard" element={<PrivateRoute roles={['student', 'faculty', 'admin', 'department_admin', 'super_admin']}><PageWrapper><Dashboard /></PageWrapper></PrivateRoute>} />
       <Route path="/profile" element={<PrivateRoute><PageWrapper><Profile /></PageWrapper></PrivateRoute>} />
       <Route path="/chat" element={<PrivateRoute roles={['student']}><PageWrapper><Chat /></PageWrapper></PrivateRoute>} />
       <Route 
@@ -116,7 +116,7 @@ function AppRouter() {
       <Route 
         path="/admin" 
         element={
-          <PrivateRoute roles={['admin', 'super_admin']}>
+          <PrivateRoute roles={['admin', 'department_admin', 'super_admin']}>
             <PageWrapper><AdminPanel /></PageWrapper>
           </PrivateRoute>
         } 

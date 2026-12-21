@@ -220,8 +220,14 @@ class TrustService {
     }
   }
 
-  async getLeaderboard(department = null) {
-    const monthYear = new Date().toISOString().slice(0, 7);
+  async getLeaderboard(department = null, requestedMonth = null) {
+    const currentMonth = new Date().toISOString().slice(0, 7);
+    const monthYear = requestedMonth || currentMonth;
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(monthYear)) {
+      const AppError = require('../../utils/AppError');
+      throw AppError.badRequest('Month must use the YYYY-MM format.');
+    }
+
     let sql = 'SELECT * FROM monthly_leaderboard WHERE month_year = ?';
     const params = [monthYear];
 
@@ -232,32 +238,6 @@ class TrustService {
 
     sql += ' ORDER BY rank_position ASC LIMIT 100';
     const [rows] = await query(sql, params);
-
-    // If current month has no rows yet (cron hasn't run / no activity this month),
-    // fall back to the most recent month that has data so the board is never blank
-    // when historical data exists.
-    if (rows.length === 0) {
-      const [latest] = await query(
-        'SELECT month_year FROM monthly_leaderboard ORDER BY month_year DESC LIMIT 1'
-      );
-      if (latest.length) {
-        const latestParams = [latest[0].month_year];
-        let latestSql = 'SELECT * FROM monthly_leaderboard WHERE month_year = ?';
-        if (department) {
-          latestSql += ' AND department = ?';
-          latestParams.push(department);
-        }
-        latestSql += ' ORDER BY rank_position ASC LIMIT 100';
-        const [latestRows] = await query(latestSql, latestParams);
-        if (latestRows.length) {
-          return latestRows.map(row => {
-            const { trust_score: score, ...publicRow } = row;
-            delete publicRow.user_id;
-            return { ...publicRow, badge_tier: this.getBadgeTier(Number(score ?? 50)) };
-          });
-        }
-      }
-    }
 
     // If no stored data at all, fallback to a live query
     if (rows.length === 0) {

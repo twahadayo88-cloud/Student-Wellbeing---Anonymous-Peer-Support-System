@@ -3,12 +3,14 @@ const adminController = require('./admin.controller');
 const safetyRoutes = require('../safety/safety.routes');
 const { protect, restrictTo } = require('../../middleware/auth.middleware');
 const { ROLES } = require('../../utils/constants');
+const attachDepartmentScope = require('../../middleware/department-scope.middleware');
 
 const router = express.Router();
 
-// All admin routes are protected and restricted to admin/super_admin
+// All admin routes are protected; Department Admin responses are server-scoped.
 router.use(protect);
-router.use(restrictTo(ROLES.ADMIN, ROLES.SUPER_ADMIN));
+router.use(restrictTo(ROLES.ADMIN, ROLES.DEPARTMENT_ADMIN, ROLES.SUPER_ADMIN));
+router.use(attachDepartmentScope);
 
 /**
  * @route   GET /api/admin/stats
@@ -35,21 +37,25 @@ router.get('/violations', adminController.getViolations);
 router.get('/audit-logs', adminController.getAuditLogs);
 router.get('/repeat-offenders', adminController.getRepeatOffenders);
 router.get('/security/signals', adminController.getSecuritySignals);
-router.post('/security/invalidate-sessions', adminController.invalidateAllSessions);
+router.post('/security/invalidate-sessions', restrictTo(ROLES.ADMIN, ROLES.SUPER_ADMIN), adminController.invalidateAllSessions);
 router.get('/appeals', adminController.getPendingAppeals);
 router.patch('/appeals/:id', adminController.reviewAppeal);
-router.get('/moderation/rules', adminController.getModerationRules);
-router.post('/moderation/rules', adminController.createModerationRule);
-router.patch('/moderation/rules/:id', adminController.updateModerationRule);
-router.delete('/moderation/rules/:id', adminController.deleteModerationRule);
-router.get('/policy-reviews', adminController.getPolicyReviews);
-router.post('/policy-reviews', adminController.recordPolicyReview);
+router.get('/academic-appeals', adminController.getPendingAcademicAppeals);
+router.patch('/academic-appeals/:id', adminController.reviewAcademicAppeal);
+router.get('/moderation/rules', restrictTo(ROLES.ADMIN, ROLES.SUPER_ADMIN), adminController.getModerationRules);
+router.post('/moderation/rules', restrictTo(ROLES.ADMIN, ROLES.SUPER_ADMIN), adminController.createModerationRule);
+router.patch('/moderation/rules/:id', restrictTo(ROLES.ADMIN, ROLES.SUPER_ADMIN), adminController.updateModerationRule);
+router.delete('/moderation/rules/:id', restrictTo(ROLES.ADMIN, ROLES.SUPER_ADMIN), adminController.deleteModerationRule);
+router.get('/moderation/settings', restrictTo(ROLES.ADMIN, ROLES.SUPER_ADMIN), adminController.getModerationSettings);
+router.patch('/moderation/settings', restrictTo(ROLES.ADMIN, ROLES.SUPER_ADMIN), adminController.updateModerationThreshold);
+router.get('/policy-reviews', restrictTo(ROLES.ADMIN, ROLES.SUPER_ADMIN), adminController.getPolicyReviews);
+router.post('/policy-reviews', restrictTo(ROLES.ADMIN, ROLES.SUPER_ADMIN), adminController.recordPolicyReview);
 
 /**
  * @route   PATCH /api/admin/users/:id/role
  * @desc    Update user role
  */
-router.patch('/users/:id/role', adminController.updateRole);
+router.patch('/users/:id/role', restrictTo(ROLES.ADMIN, ROLES.SUPER_ADMIN), adminController.updateRole);
 
 /**
  * @route   PATCH /api/admin/users/:id/behavior-score

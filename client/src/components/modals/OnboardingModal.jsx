@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { X, ShieldCheck, AlertTriangle, HeartHandshake, GraduationCap, Lock, Check, ArrowRight, ArrowLeft, Sparkles } from 'lucide-react';
+import PropTypes from 'prop-types';
+import { X, ShieldCheck, AlertTriangle, HeartHandshake, Check, ArrowRight, Sparkles } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import api from '../../services/api';
 
@@ -92,27 +93,27 @@ export default function OnboardingModal({ isOpen, onClose, anonymousId }) {
             animate={{ opacity: 1, x: 0 }}
             exit={shouldReduceMotion ? undefined : { opacity: 0, x: -12 }}
             transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18 }}
-            className="flex flex-col items-center text-center space-y-4"
+            className="flex flex-col items-center space-y-4 text-center"
           >
             <div className="relative">
-              <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-eucalyptus-500/20 via-mist-500/15 to-moss-500/20 border border-eucalyptus-500/35 flex items-center justify-center p-2 shadow-lg shadow-eucalyptus-500/15">
+              <div className="flex h-20 w-20 items-center justify-center rounded-2xl border border-eucalyptus-400/35 bg-eucalyptus-100/70 p-2 shadow-lg shadow-eucalyptus-500/15 dark:bg-eucalyptus-500/10">
                 {dicebearUrl ? (
                   <img src={dicebearUrl} alt={anonymousId} className="w-full h-full object-cover rounded-xl" />
                 ) : (
                   <span className="font-mono text-moss-600 dark:text-eucalyptus-400 font-bold text-lg">PB</span>
                 )}
               </div>
-              <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-moss-600 dark:bg-eucalyptus-600 text-white shadow-sm whitespace-nowrap">
+              <span className="absolute -bottom-2 left-1/2 inline-flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border border-eucalyptus-400/30 bg-eucalyptus-700 px-2.5 py-0.5 text-[10px] font-semibold text-white shadow-sm dark:bg-eucalyptus-600">
                 <Sparkles className="w-2.5 h-2.5" />
                 Anonymous ID
               </span>
             </div>
 
             <div className="pt-1">
-              <h2 className="text-xl sm:text-2xl font-extrabold text-[var(--text-primary)] tracking-tight">
+              <h2 className="font-display text-xl font-bold tracking-tight text-surface-900 dark:text-white sm:text-2xl">
                 Anonymity & Safety
               </h2>
-              <p className="text-[var(--text-secondary)] text-xs sm:text-sm leading-relaxed mt-1.5 max-w-sm">
+              <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-surface-600 dark:text-surface-300 sm:text-sm">
                 PeerBridge uses strict identity decoupling. Other peers will only see your handle:{' '}
                 <span className="inline-block font-mono font-bold text-moss-700 dark:text-eucalyptus-300 bg-eucalyptus-500/15 dark:bg-eucalyptus-500/20 px-2 py-0.5 rounded-md border border-eucalyptus-500/30 mt-1 sm:mt-0">
                   {anonymousId}
@@ -120,7 +121,7 @@ export default function OnboardingModal({ isOpen, onClose, anonymousId }) {
               </p>
             </div>
 
-            <div className="text-left text-xs text-[var(--text-primary)] space-y-2.5 bg-[var(--canvas-card-2)]/70 dark:bg-white/[0.04] border border-[var(--border-subtle)] p-4 rounded-xl w-full">
+            <div className="w-full space-y-2.5 rounded-2xl border border-surface-200 bg-eucalyptus-50/50 p-4 text-left text-xs text-surface-700 dark:border-surface-700 dark:bg-surface-800/50 dark:text-surface-200">
               <div className="flex items-start gap-3">
                 <div className="w-6 h-6 rounded-lg bg-eucalyptus-500/20 text-moss-700 dark:text-eucalyptus-300 flex items-center justify-center shrink-0 mt-0.5">
                   <ShieldCheck className="w-3.5 h-3.5" />
@@ -142,10 +143,10 @@ export default function OnboardingModal({ isOpen, onClose, anonymousId }) {
             </div>
 
             <label
-              className={`w-full flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-all ${
+              className={`flex w-full cursor-pointer items-center gap-3 rounded-xl border p-3 transition-all ${
                 agreed
-                  ? 'bg-eucalyptus-500/15 border-eucalyptus-500/45 dark:bg-eucalyptus-500/15 dark:border-eucalyptus-500/40'
-                  : 'bg-[var(--canvas-card-2)]/50 dark:bg-white/[0.02] border-[var(--border-subtle)] hover:border-moss-500/40'
+                  ? 'border-eucalyptus-400/60 bg-eucalyptus-100/80 dark:border-eucalyptus-400/30 dark:bg-eucalyptus-500/10'
+                  : 'border-surface-200 bg-white/60 hover:border-eucalyptus-400/60 dark:border-surface-700 dark:bg-surface-800/40'
               }`}
             >
               <input
@@ -189,10 +190,10 @@ export default function OnboardingModal({ isOpen, onClose, anonymousId }) {
             className="flex flex-col space-y-4"
           >
             <div className="text-center">
-              <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+              <h2 className="font-display text-xl font-bold tracking-tight text-surface-900 dark:text-white sm:text-2xl">
                 Academic Profile
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              <p className="mt-1 text-xs text-surface-600 dark:text-surface-400">
                 Used strictly to match relevant study peers
               </p>
             </div>
@@ -239,7 +240,7 @@ export default function OnboardingModal({ isOpen, onClose, anonymousId }) {
                 {subjects.map(s => (
                   <span
                     key={s}
-                    className="px-2.5 py-1 bg-pink-500/10 dark:bg-pink-500/15 border border-pink-500/30 text-pink-600 dark:text-pink-300 rounded-lg text-xs font-medium flex items-center gap-1.5"
+                    className="flex items-center gap-1.5 rounded-lg border border-mist-300/60 bg-mist-100/70 px-2.5 py-1 text-xs font-medium text-mist-800 dark:border-mist-700/50 dark:bg-mist-500/10 dark:text-mist-200"
                   >
                     {s}
                     <button type="button" onClick={() => setSubjects(subjects.filter(x => x !== s))}
@@ -277,15 +278,15 @@ export default function OnboardingModal({ isOpen, onClose, anonymousId }) {
             className="flex flex-col space-y-5"
           >
             <div className="text-center">
-              <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+              <h2 className="font-display text-xl font-bold tracking-tight text-surface-900 dark:text-white sm:text-2xl">
                 Privacy Consent
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              <p className="mt-1 text-xs text-surface-600 dark:text-surface-400">
                 Granular control over your anonymous insights
               </p>
             </div>
             <div className="space-y-3">
-              <label className="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200/80 dark:border-white/10 cursor-pointer hover:bg-slate-50 dark:hover:bg-white/[0.02] transition-colors">
+              <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-surface-200 p-3.5 transition-colors hover:border-eucalyptus-400/60 hover:bg-eucalyptus-50/50 dark:border-surface-700 dark:hover:bg-surface-800/50">
                 <input
                   type="checkbox"
                   checked={consentMood}
@@ -299,7 +300,7 @@ export default function OnboardingModal({ isOpen, onClose, anonymousId }) {
                   </p>
                 </div>
               </label>
-              <label className="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200/80 dark:border-white/10 cursor-pointer hover:bg-slate-50 dark:hover:bg-white/[0.02] transition-colors">
+              <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-surface-200 p-3.5 transition-colors hover:border-eucalyptus-400/60 hover:bg-eucalyptus-50/50 dark:border-surface-700 dark:hover:bg-surface-800/50">
                 <input
                   type="checkbox"
                   checked={consentAnalytics}
@@ -352,16 +353,16 @@ export default function OnboardingModal({ isOpen, onClose, anonymousId }) {
         animate={{ scale: 1, opacity: 1, y: 0 }}
         exit={shouldReduceMotion ? undefined : { scale: 0.99, opacity: 0, y: 4 }}
         transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18, ease: 'easeOut' }}
-        className="w-full max-w-md bg-[var(--canvas-card)] rounded-2xl shadow-2xl overflow-hidden p-6 sm:p-8 relative border border-[var(--border-subtle)]"
+        className="relative max-h-[calc(100vh-2rem)] w-full max-w-md overflow-y-auto rounded-3xl border border-surface-200 bg-[#FAF8F2]/98 p-5 shadow-2xl sm:p-7 dark:border-surface-700 dark:bg-surface-900/98"
       >
         {/* Top Accent Strip */}
-        <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-moss-500 via-eucalyptus-500 to-mist-500" />
+        <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-eucalyptus-700 via-eucalyptus-500 to-mist-500" />
 
         {/* Progress Header */}
         <div className="mb-6">
-          <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--text-muted)] mb-2">
+          <div className="mb-2 flex items-center justify-between text-[11px] font-semibold text-surface-600 dark:text-surface-400">
             <span>Step {step} of 3</span>
-            <span className="text-moss-600 dark:text-eucalyptus-400">
+            <span className="text-eucalyptus-700 dark:text-eucalyptus-300">
               {step === 1 ? 'Anonymity & Safety' : step === 2 ? 'Academic Profile' : 'Privacy Consent'}
             </span>
           </div>
@@ -371,8 +372,8 @@ export default function OnboardingModal({ isOpen, onClose, anonymousId }) {
                 key={i}
                 className={`h-1.5 flex-1 rounded-full transition-all duration-300 ${
                   i <= step
-                    ? 'bg-gradient-to-r from-moss-500 to-eucalyptus-500 shadow-sm shadow-eucalyptus-500/20'
-                    : 'bg-[var(--canvas-card-2)] dark:bg-white/10'
+                    ? 'bg-gradient-to-r from-eucalyptus-700 to-eucalyptus-500 shadow-sm shadow-eucalyptus-500/20'
+                    : 'bg-surface-200 dark:bg-surface-700'
                 }`}
               />
             ))}
@@ -388,3 +389,9 @@ export default function OnboardingModal({ isOpen, onClose, anonymousId }) {
     </AnimatePresence>
   );
 }
+
+OnboardingModal.propTypes = {
+  isOpen: PropTypes.bool,
+  onClose: PropTypes.func.isRequired,
+  anonymousId: PropTypes.string,
+};

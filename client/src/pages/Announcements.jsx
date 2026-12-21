@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { 
@@ -32,6 +32,8 @@ export default function Announcements() {
   const [announcements, setAnnouncements] = useState([]);
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const loadRef = useRef(false);
   const [search, setSearch] = useState('');
   const [tab, setTab] = useState('feed'); // 'feed' | 'create'
   const [busy, setBusy] = useState(false);
@@ -44,7 +46,10 @@ export default function Announcements() {
   });
 
   const loadData = useCallback(async () => {
+    if (loadRef.current) return;
+    loadRef.current = true;
     setLoading(true);
+    setLoadError('');
     try {
       const [profileRes, announcementsRes] = await Promise.allSettled([
         api.get('/profile/me'),
@@ -56,11 +61,15 @@ export default function Announcements() {
       }
       if (announcementsRes.status === 'fulfilled') {
         setAnnouncements(announcementsRes.value.data?.data || []);
+      } else {
+        setLoadError('Could not load department announcements.');
       }
     } catch (err) {
       toast.error('Failed to load announcements.');
+      setLoadError('Could not load department announcements.');
     } finally {
       setLoading(false);
+      loadRef.current = false;
     }
   }, []);
 
@@ -92,6 +101,8 @@ export default function Announcements() {
   };
 
   const react = async (postId, reaction) => {
+    if (busy) return;
+    setBusy(true);
     try {
       const item = announcements.find(announcement => announcement.id === postId);
       await api.put(`/notices/${postId}/reaction`, {
@@ -100,16 +111,22 @@ export default function Announcements() {
       loadData();
     } catch (err) {
       toast.error('Could not save reaction.');
+    } finally {
+      setBusy(false);
     }
   };
 
   const save = async (postId, currentlySaved) => {
+    if (busy) return;
+    setBusy(true);
     try {
       await api.put(`/notices/${postId}/save`, { saved: !currentlySaved });
       toast.success(currentlySaved ? 'Removed from saved announcements.' : 'Announcement saved.');
       loadData();
     } catch (err) {
       toast.error('Could not save announcement.');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -127,7 +144,6 @@ export default function Announcements() {
         <PageHeader
           title={<>Department <span className="brand-text">Announcements</span></>}
           subtitle="Trust-Based Secure Dashboard"
-          myId={profile?.anonymous_id || user?.anonymous_id}
           actions={
             <>
               <button
@@ -152,9 +168,9 @@ export default function Announcements() {
         />
 
         {/* Department Status Banner */}
-        <div className="mb-8 p-4 sm:p-5 rounded-2xl glass-card border border-surface-200/80 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+        <div className="glass-card mb-8 flex flex-col justify-between gap-5 rounded-2xl border border-eucalyptus-400/25 p-4 shadow-sm dark:border-eucalyptus-400/15 sm:flex-row sm:items-center sm:p-5">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-gradient-to-br from-primary-500/20 to-primary-700/20 text-primary-700 dark:text-primary-300 border border-primary-500/30">
+            <div className="rounded-xl border border-eucalyptus-400/30 bg-eucalyptus-100 p-2.5 text-eucalyptus-700 dark:border-eucalyptus-400/20 dark:bg-eucalyptus-500/15 dark:text-eucalyptus-200">
               <Building2 className="w-5 h-5" />
             </div>
             <div>
@@ -204,7 +220,7 @@ export default function Announcements() {
             animate={{ opacity: 1, y: 0 }}
             exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
             transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18 }}
-            className="mb-10 glass-card-brand p-6 sm:p-8"
+            className="glass-card mb-10 rounded-3xl border border-eucalyptus-400/25 p-5 shadow-sm dark:border-eucalyptus-400/15 sm:p-8"
           >
             <div className="flex items-center gap-2.5 mb-5 pb-4 border-b border-surface-200 dark:border-white/10">
               <Megaphone className="w-5 h-5 text-pink-500" />
@@ -225,7 +241,7 @@ export default function Announcements() {
                   placeholder="e.g., Midterm Exam Schedule & Syllabus Details"
                   value={form.title}
                   onChange={(e) => setForm({ ...form, title: e.target.value })}
-                  className="w-full rounded-xl border border-surface-200 dark:border-white/10 bg-surface-50 dark:bg-[#09090e] px-4 py-2.5 text-sm text-surface-900 dark:text-white outline-none focus:ring-2 focus:ring-pink-500 transition-all"
+                  className="input-field"
                 />
               </div>
 
@@ -241,7 +257,7 @@ export default function Announcements() {
                   placeholder="Write the full official announcement details here..."
                   value={form.body}
                   onChange={(e) => setForm({ ...form, body: e.target.value })}
-                  className="w-full rounded-xl border border-surface-200 dark:border-white/10 bg-surface-50 dark:bg-[#09090e] px-4 py-2.5 text-sm text-surface-900 dark:text-white outline-none focus:ring-2 focus:ring-pink-500 transition-all leading-relaxed"
+                  className="input-field resize-y leading-relaxed"
                 />
               </div>
 
@@ -253,7 +269,7 @@ export default function Announcements() {
                   <select
                     value={form.expiry_days}
                     onChange={(e) => setForm({ ...form, expiry_days: Number(e.target.value) })}
-                    className="w-full rounded-xl border border-surface-200 dark:border-white/10 bg-surface-50 dark:bg-[#09090e] px-3 py-2 text-sm text-surface-900 dark:text-white outline-none focus:ring-2 focus:ring-pink-500"
+                    className="input-field"
                   >
                     <option value={7}>7 Days</option>
                     <option value={30}>30 Days</option>
@@ -300,7 +316,7 @@ export default function Announcements() {
               placeholder={`Search ${userDepartment || ''} announcements...`}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-xl border border-surface-200 dark:border-white/10 bg-white dark:bg-[#111118] py-2.5 pl-10 pr-4 text-sm text-surface-900 dark:text-white outline-none focus:ring-2 focus:ring-pink-500 transition-all"
+              className="input-field pl-10"
             />
           </div>
         </div>
@@ -308,8 +324,15 @@ export default function Announcements() {
         {/* Announcements List */}
         {loading ? (
           <div className="py-20 text-center text-surface-500">
-            <div className="w-8 h-8 rounded-full border-2 border-pink-500 border-t-transparent animate-spin mx-auto mb-3" />
+            <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-2 border-eucalyptus-600 border-t-transparent dark:border-eucalyptus-300" />
             <p className="text-sm">Loading department announcements…</p>
+          </div>
+        ) : loadError ? (
+          <div className="rounded-2xl border border-soot-300/40 bg-soot-100/70 p-8 text-center dark:border-soot-700/40 dark:bg-soot-500/10">
+            <p className="text-sm font-semibold text-soot-800 dark:text-soot-200">{loadError}</p>
+            <button type="button" onClick={loadData} className="btn-secondary mt-4 min-h-11 px-5 py-2.5 text-xs">
+              Retry
+            </button>
           </div>
         ) : filteredAnnouncements.length === 0 ? (
           <div className="py-20 text-center glass-card p-8">
@@ -345,7 +368,7 @@ export default function Announcements() {
                 initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18 }}
-                className="glass-card p-5 sm:p-6 hover:border-primary-500/40 transition-all border-l-4 border-l-primary-500 hover:shadow-lg hover:shadow-primary-700/5 group"
+                className="glass-card group border-l-4 border-l-eucalyptus-500 p-5 transition-all hover:-translate-y-0.5 hover:border-eucalyptus-400/50 hover:shadow-md dark:border-surface-700 dark:border-l-eucalyptus-400 sm:p-6"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -398,6 +421,7 @@ export default function Announcements() {
                         aria-label={`${label} reaction`}
                         aria-pressed={item.my_reaction === value}
                         onClick={() => react(item.id, value)}
+                        disabled={busy}
                         className={`inline-flex items-center gap-1.5 transition-colors ${item.my_reaction === value ? 'text-pink-500 font-semibold' : 'hover:text-pink-500'}`}
                       >
                         <Icon className="w-3.5 h-3.5" />
@@ -407,6 +431,7 @@ export default function Announcements() {
                     <button
                       type="button"
                       onClick={() => save(item.id, item.saved_by_me)}
+                      disabled={busy}
                       className={`inline-flex items-center gap-1.5 transition-colors ${
                         item.saved_by_me ? 'text-mist-600 font-semibold' : 'hover:text-mist-500'
                       }`}

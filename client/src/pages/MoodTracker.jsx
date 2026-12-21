@@ -10,6 +10,7 @@ import { toast } from 'react-hot-toast';
 import useAuth from '../hooks/useAuth';
 import AppShell from '../components/layout/AppShell';
 import PageHeader from '../components/layout/PageHeader';
+import ActionDialog from '../components/modals/ActionDialog';
 
 const MOOD_OPTIONS = [
   { score: 1, emoji: '😞', label: 'Very Low',    color: '#2D3536', bg: 'bg-soot-50 dark:bg-soot-900/20',     ring: 'ring-soot-400'    },
@@ -35,13 +36,13 @@ const CustomTooltip = ({ active, payload, label }) => {
     const score = Number(payload[0].value).toFixed(1);
     const option = MOOD_OPTIONS[Math.round(score) - 1] || MOOD_OPTIONS[2];
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xl shadow-slate-900/10 dark:border-white/10 dark:bg-slate-800 dark:shadow-black/30">
-        <p className="mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">{formatMoodDate(payload[0].payload.fullDate || label, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
-        <p className="flex items-center gap-2 text-lg font-bold text-slate-900 dark:text-white">
+      <div className="rounded-2xl border border-surface-200 bg-[#FAF8F2]/98 px-4 py-3 shadow-xl shadow-surface-900/10 dark:border-surface-700 dark:bg-surface-900/98">
+        <p className="mb-1 text-xs font-medium text-surface-600 dark:text-surface-400">{formatMoodDate(payload[0].payload.fullDate || label, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
+        <p className="flex items-center gap-2 text-lg font-bold text-surface-900 dark:text-white">
           <span aria-hidden="true">{option.emoji}</span>
           {option.label}
         </p>
-        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Average score: {score} / 5</p>
+        <p className="mt-0.5 text-xs text-surface-600 dark:text-surface-400">Average score: {score} / 5</p>
       </div>
     );
   }
@@ -50,7 +51,12 @@ const CustomTooltip = ({ active, payload, label }) => {
 
 CustomTooltip.propTypes = {
   active: PropTypes.bool,
-  payload: PropTypes.arrayOf(PropTypes.shape({ value: PropTypes.number })),
+  payload: PropTypes.arrayOf(PropTypes.shape({
+    value: PropTypes.number,
+    payload: PropTypes.shape({
+      fullDate: PropTypes.string,
+    }),
+  })),
   label: PropTypes.string,
 };
 
@@ -66,6 +72,7 @@ const MoodTracker = () => {
   const [loading, setLoading] = useState(true);
   const [moodConsent, setMoodConsent] = useState(null);
   const [updatingConsent, setUpdatingConsent] = useState(false);
+  const [withdrawDialogOpen, setWithdrawDialogOpen] = useState(false);
 
   const isStudent = user?.role === 'student';
   const [consecutiveLowEntries, setConsecutiveLowEntries] = useState(0);
@@ -155,9 +162,14 @@ const MoodTracker = () => {
   };
 
   const handleConsent = async (enabled) => {
-    if (!enabled && !window.confirm('Withdraw mood-tracking consent and permanently delete your mood check-ins?')) {
+    if (!enabled) {
+      setWithdrawDialogOpen(true);
       return;
     }
+    await applyConsent(enabled);
+  };
+
+  const applyConsent = async (enabled) => {
     setUpdatingConsent(true);
     try {
       await api.patch('/profile/consent', { consent_mood_tracking: enabled });
@@ -166,6 +178,7 @@ const MoodTracker = () => {
         toast.success('Mood tracking enabled. Your check-ins are stored pseudonymously.');
         await fetchData(true);
       } else {
+        setWithdrawDialogOpen(false);
         setTrendData([]);
         setReminder(null);
         setCheckedInToday(false);
@@ -183,16 +196,28 @@ const MoodTracker = () => {
 
   if (!isStudent) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-gray-50 dark:bg-gray-950">
-        <div className="text-center p-10">
-          <AlertCircle className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-          <p className="text-gray-500 dark:text-gray-400">Mood Tracker is available for students only.</p>
+      <div className="flex min-h-screen items-center justify-center bg-canvas">
+        <div className="glass-card mx-auto max-w-sm rounded-2xl p-10 text-center">
+          <AlertCircle className="mx-auto mb-4 h-12 w-12 text-surface-400" />
+          <p className="text-surface-600 dark:text-surface-300">Mood Tracker is available for students only.</p>
         </div>
       </div>
     );
   }
 
   return (
+    <>
+    <ActionDialog
+      isOpen={withdrawDialogOpen}
+      title="Withdraw mood-tracking consent?"
+      description="This will permanently delete your mood check-ins. This action cannot be undone."
+      confirmLabel="Withdraw and delete"
+      cancelLabel="Keep consent"
+      danger
+      busy={updatingConsent}
+      onCancel={() => setWithdrawDialogOpen(false)}
+      onConfirm={() => applyConsent(false)}
+    />
     <AppShell variant="sidebar" maxWidth="max-w-2xl" contentClassName="space-y-7">
         <div className="relative z-10 space-y-7">
 
@@ -201,7 +226,6 @@ const MoodTracker = () => {
             tone="light"
             title={<span className="flex items-center gap-3"><span className="text-2xl">🌱</span> Mood &amp; Wellbeing</span>}
             subtitle="Your private wellbeing check-ins"
-            myId={user?.anonymous_id}
           />
 
           <AnimatePresence mode="wait" initial={false}>
@@ -212,10 +236,10 @@ const MoodTracker = () => {
               animate={{ opacity: 1, y: 0 }}
               exit={shouldReduceMotion ? undefined : { opacity: 0, y: -8 }}
               transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.22 }}
-              className="glass-card rounded-3xl p-6 sm:p-7 space-y-4 border border-white/10 shadow-xl"
+              className="glass-card space-y-4 rounded-3xl border border-eucalyptus-400/30 p-6 shadow-xl dark:border-eucalyptus-400/20 sm:p-7"
             >
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">Mood tracking is optional</h2>
-              <p className="text-sm text-slate-600 dark:text-slate-300">
+              <h2 className="font-display text-lg font-bold text-surface-900 dark:text-white">Mood tracking is optional</h2>
+              <p className="text-sm leading-relaxed text-surface-600 dark:text-surface-300">
                 If you opt in, your check-ins are stored under a keyed pseudonymous identifier, not your account ID.
                 This lets you view your own history and receive mood-based resource recommendations. The service can
                 associate your entries with your account to provide those personal features. Faculty cannot see
@@ -256,9 +280,9 @@ const MoodTracker = () => {
             >
           {/* Reminder nudge */}
           {reminder?.needsReminder && !checkedInToday && (
-            <div role="status" aria-live="polite" className="flex items-center gap-3 bg-mist-500/10 border border-mist-500/20 rounded-2xl px-5 py-4">
-              <Bell className="w-5 h-5 text-mist-600 shrink-0" />
-              <p className="text-xs sm:text-sm text-mist-700 dark:text-mist-300 font-medium">
+            <div role="status" aria-live="polite" className="flex items-center gap-3 rounded-2xl border border-mist-400/30 bg-mist-100/70 px-5 py-4 dark:border-mist-700/40 dark:bg-mist-500/10">
+              <Bell className="h-5 w-5 shrink-0 text-mist-700 dark:text-mist-300" />
+              <p className="text-xs font-medium text-mist-800 dark:text-mist-300 sm:text-sm">
                 {reminder.missedDays
                   ? `You haven't checked in for ${reminder.missedDays} day${reminder.missedDays > 1 ? 's' : ''}. How are you feeling today?`
                   : "Welcome to your first private daily check-in! 🎉"}
@@ -268,10 +292,10 @@ const MoodTracker = () => {
 
           {/* Personal pattern insight */}
           {consecutiveLowEntries >= 3 && (
-            <div className="flex items-start gap-3 bg-pink-500/10 border border-pink-500/20 rounded-2xl px-5 py-4">
-              <span className="text-xl shrink-0">💙</span>
+            <div className="flex items-start gap-3 rounded-2xl border border-mist-400/30 bg-mist-100/70 px-5 py-4 dark:border-mist-700/40 dark:bg-mist-500/10">
+              <span className="shrink-0 text-xl" aria-hidden="true">💙</span>
               <div>
-                <p className="text-xs sm:text-sm font-bold text-pink-600 dark:text-pink-300">
+                <p className="text-xs font-bold text-mist-800 dark:text-mist-300 sm:text-sm">
                   You&apos;ve logged {consecutiveLowEntries} consecutive low-mood check-ins.
                 </p>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -286,13 +310,13 @@ const MoodTracker = () => {
             initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.3 }}
-            className="glass-card relative overflow-hidden rounded-3xl border border-primary-200/70 p-6 shadow-xl shadow-slate-900/5 dark:border-white/10 dark:shadow-black/20 sm:p-8"
+            className="glass-card relative overflow-hidden rounded-3xl border border-eucalyptus-400/30 p-5 shadow-xl shadow-surface-900/5 dark:border-eucalyptus-400/20 sm:p-8"
           >
-            <div className="pointer-events-none absolute -right-16 -top-20 h-48 w-48 rounded-full bg-primary-100/70 blur-3xl dark:bg-primary-500/10" />
+            <div className="pointer-events-none absolute -right-16 -top-20 h-48 w-48 rounded-full bg-eucalyptus-100/70 blur-3xl dark:bg-eucalyptus-500/10" />
             <div className="relative space-y-7">
             {checkedInToday ? (
               <div className="flex flex-col items-center gap-3 py-8 text-center">
-                <div className="w-16 h-16 rounded-2xl bg-eucalyptus-500/15 border border-eucalyptus-500/30 flex items-center justify-center text-eucalyptus-600 shadow-md shadow-eucalyptus-500/20">
+                <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-eucalyptus-400/30 bg-eucalyptus-100 text-eucalyptus-700 shadow-md shadow-eucalyptus-500/20 dark:border-eucalyptus-400/20 dark:bg-eucalyptus-500/10 dark:text-eucalyptus-200">
                   <CheckCircle2 className="w-9 h-9" />
                 </div>
                 <p className="text-lg font-extrabold text-slate-900 dark:text-white">Checked in today!</p>
@@ -302,8 +326,8 @@ const MoodTracker = () => {
               <>
                 <div>
                   <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                    <span className="inline-flex items-center gap-2 rounded-full bg-primary-50 px-3 py-1 text-xs font-bold uppercase tracking-wider text-primary-700 dark:bg-primary-500/15 dark:text-primary-200">
-                      <span className="h-2 w-2 rounded-full bg-primary-500" />
+                    <span className="inline-flex items-center gap-2 rounded-full border border-eucalyptus-400/30 bg-eucalyptus-100 px-3 py-1 text-xs font-bold uppercase tracking-wider text-eucalyptus-800 dark:border-eucalyptus-400/20 dark:bg-eucalyptus-500/10 dark:text-eucalyptus-200">
+                      <span className="h-2 w-2 rounded-full bg-eucalyptus-600 dark:bg-eucalyptus-300" />
                       Daily check-in
                     </span>
                     <span className="text-xs font-medium text-slate-400 dark:text-slate-500">Private · Just for you</span>
@@ -319,14 +343,14 @@ const MoodTracker = () => {
                         key={opt.score}
                         onClick={() => setSelected(opt.score)}
                         aria-pressed={selected === opt.score}
-                        className={`flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl border p-3 ${shouldReduceMotion ? 'transition-none' : 'transition-all duration-200'} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 last:col-span-2 sm:last:col-span-1
+                        className={`flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl border p-3 ${shouldReduceMotion ? 'transition-none' : 'transition-all duration-200'} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-eucalyptus-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900 last:col-span-2 sm:last:col-span-1
                           ${selected === opt.score
-                            ? `${shouldReduceMotion ? '' : 'scale-[1.03]'} border-primary-500 bg-primary-50 shadow-md shadow-primary-500/10 ring-2 ring-primary-500/20 dark:bg-primary-500/15`
-                            : `border-slate-200 bg-white/80 ${shouldReduceMotion ? '' : 'hover:-translate-y-0.5'} hover:border-primary-300 hover:bg-primary-50/60 dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-primary-500/40 dark:hover:bg-primary-500/10`
+                            ? `${shouldReduceMotion ? '' : 'scale-[1.03]'} border-eucalyptus-500 bg-eucalyptus-100 shadow-md shadow-eucalyptus-500/10 ring-2 ring-eucalyptus-400/20 dark:border-eucalyptus-400 dark:bg-eucalyptus-500/15`
+                            : `border-surface-200 bg-white/80 ${shouldReduceMotion ? '' : 'hover:-translate-y-0.5'} hover:border-eucalyptus-400 hover:bg-eucalyptus-50/70 dark:border-surface-700 dark:bg-surface-800/50 dark:hover:border-eucalyptus-400/60 dark:hover:bg-eucalyptus-500/10`
                           }`}
                       >
                         <span className="text-3xl leading-none" aria-hidden="true">{opt.emoji}</span>
-                        <span className={`text-sm font-semibold ${selected === opt.score ? 'text-primary-800 dark:text-primary-100' : 'text-slate-600 dark:text-slate-300'}`}>{opt.label}</span>
+                        <span className={`text-sm font-semibold ${selected === opt.score ? 'text-eucalyptus-800 dark:text-eucalyptus-200' : 'text-surface-600 dark:text-surface-300'}`}>{opt.label}</span>
                       </button>
                     ))}
                   </div>
@@ -365,7 +389,7 @@ const MoodTracker = () => {
             initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.3, delay: 0.08 }}
-            className="glass-card rounded-3xl border border-primary-200/70 p-6 shadow-lg shadow-slate-900/5 dark:border-white/10 dark:shadow-black/20 sm:p-7"
+            className="glass-card rounded-3xl border border-eucalyptus-400/30 p-5 shadow-lg shadow-surface-900/5 dark:border-eucalyptus-400/20 sm:p-7"
           >
             <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -376,13 +400,13 @@ const MoodTracker = () => {
                   Each point shows your average mood for that day.
                 </p>
               </div>
-              <span className="rounded-full bg-primary-50 px-3 py-1 text-xs font-semibold text-primary-700 dark:bg-primary-500/15 dark:text-primary-200">
+              <span className="rounded-full border border-eucalyptus-400/30 bg-eucalyptus-100 px-3 py-1 text-xs font-semibold text-eucalyptus-800 dark:border-eucalyptus-400/20 dark:bg-eucalyptus-500/10 dark:text-eucalyptus-200">
                 {trendData.length} {trendData.length === 1 ? 'check-in day' : 'check-in days'}
               </span>
             </div>
             {averageMood !== null && averageMoodOption && (
-              <div className="mb-4 flex items-center gap-3 rounded-2xl border border-primary-100 bg-primary-50/70 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-2xl shadow-sm dark:bg-white/10" aria-hidden="true">
+              <div className="mb-4 flex items-center gap-3 rounded-2xl border border-eucalyptus-400/25 bg-eucalyptus-50/70 px-4 py-3 dark:border-eucalyptus-400/15 dark:bg-eucalyptus-500/10">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-eucalyptus-400/20 bg-white text-2xl shadow-sm dark:border-eucalyptus-400/15 dark:bg-surface-800" aria-hidden="true">
                   {averageMoodOption.emoji}
                 </span>
                 <div className="min-w-0">
@@ -398,13 +422,13 @@ const MoodTracker = () => {
             )}
             {loading ? (
               <div className="flex h-60 items-center justify-center">
-                <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary-500 border-t-transparent" />
+                <div className="h-8 w-8 animate-spin rounded-full border-2 border-eucalyptus-600 border-t-transparent dark:border-eucalyptus-300" />
               </div>
             ) : trendData.length === 0 ? (
-              <div className="flex h-60 flex-col items-center justify-center gap-2 rounded-2xl bg-slate-50/80 dark:bg-white/[0.02]">
-                <Meh className="h-10 w-10 text-primary-300 dark:text-primary-500/50" />
-                <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">No check-ins this week yet</p>
-                <p className="text-xs text-slate-400">Your mood trend will appear here after a check-in.</p>
+              <div className="flex h-60 flex-col items-center justify-center gap-2 rounded-2xl border border-surface-200/70 bg-eucalyptus-50/40 dark:border-surface-700 dark:bg-surface-800/40">
+                <Meh className="h-10 w-10 text-eucalyptus-500 dark:text-eucalyptus-300" />
+                <p className="text-sm font-semibold text-surface-700 dark:text-surface-300">No check-ins this week yet</p>
+                <p className="text-xs text-surface-500 dark:text-surface-400">Your mood trend will appear here after a check-in.</p>
               </div>
             ) : (
               <div className="h-64">
@@ -417,7 +441,7 @@ const MoodTracker = () => {
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="4 5" vertical={false} stroke="rgba(152,170,157,0.25)" />
-                    <ReferenceLine y={3} stroke="rgba(148,163,184,0.45)" strokeDasharray="3 3" />
+                    <ReferenceLine y={3} stroke="rgba(179,201,214,0.55)" strokeDasharray="3 3" />
                     <XAxis
                       dataKey="dateLabel"
                       axisLine={false}
@@ -447,7 +471,7 @@ const MoodTracker = () => {
               </div>
             )}
 
-            <div className="mt-4 grid grid-cols-5 gap-1 border-t border-slate-100 pt-4 dark:border-white/5 sm:gap-2">
+            <div className="mt-4 grid grid-cols-5 gap-1 border-t border-surface-200 pt-4 dark:border-surface-700 sm:gap-2">
               {MOOD_OPTIONS.map(opt => (
                 <div key={opt.score} className="flex min-w-0 flex-col items-center gap-1 text-center">
                   <span className="text-lg leading-none" aria-hidden="true">{opt.emoji}</span>
@@ -458,14 +482,14 @@ const MoodTracker = () => {
           </motion.div>
 
           {/* Privacy note */}
-          <div className="text-center space-y-3 pb-4">
-            <p className="text-xs text-slate-400 dark:text-slate-500">
+          <div className="space-y-3 pb-4 text-center">
+            <p className="rounded-2xl border border-surface-200/70 bg-eucalyptus-50/40 px-4 py-3 text-xs text-surface-600 dark:border-surface-700 dark:bg-surface-800/40 dark:text-surface-400">
               Mood entries use a keyed pseudonymous identifier so your personal history and recommendations work.
               Faculty cannot access individual logs. Admin aggregates hide department/day groups with fewer than five participants.
             </p>
             <button
               type="button"
-              onClick={() => handleConsent(false)}
+              onClick={() => setWithdrawDialogOpen(true)}
               disabled={updatingConsent}
               className="text-xs font-semibold text-soot-600 hover:text-soot-600 disabled:opacity-50"
             >
@@ -477,6 +501,7 @@ const MoodTracker = () => {
           </AnimatePresence>
         </div>
     </AppShell>
+    </>
   );
 };
 

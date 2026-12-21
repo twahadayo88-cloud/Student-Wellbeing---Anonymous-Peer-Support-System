@@ -57,18 +57,23 @@ export default function Navbar() {
     return location.pathname === path && !location.search;
   };
 
-  const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
+  const isDepartmentAdmin = user?.role === 'department_admin';
+  const isAdmin = user?.role === 'admin' || user?.role === 'super_admin' || isDepartmentAdmin;
   const isStudent = user?.role === 'student';
   const isFaculty = user?.role === 'faculty';
 
-  const authenticatedLinks = isAdmin
+  const authenticatedLinks = isDepartmentAdmin
     ? [
+      { to: '/admin', label: 'Department Admin', id: 'nav-admin', icon: ShieldIcon },
+    ]
+    : isAdmin
+      ? [
       { to: '/admin', label: 'Admin Panel', id: 'nav-admin', icon: ShieldIcon },
       { to: '/complaint-review', label: 'Escalated', id: 'nav-complaint-review', icon: AlertIcon },
       { to: '/announcements', label: 'Announcements', id: 'nav-announcements', icon: BellIcon },
       { to: '/notices', label: 'Community', id: 'nav-notices', icon: BoardIcon },
     ]
-    : isFaculty
+      : isFaculty
       ? [
         { to: '/dashboard', label: 'Dashboard', id: 'nav-dashboard', icon: GridIcon },
         { to: '/announcements', label: 'Announcements', id: 'nav-announcements', icon: BellIcon },
@@ -89,12 +94,12 @@ export default function Navbar() {
       ];
 
   return (
-    <nav className="fixed top-0 left-0 right-0 z-50 border-b border-[#98AA9D]/30 dark:border-[#98AA9D]/15 bg-[#F2EFE2]/90 dark:bg-[#1D2324]/90 backdrop-blur-xl">
+    <nav className="fixed top-0 left-0 right-0 z-50 border-b border-[#4F6056]/70 bg-[#1D2324]/95 text-[#F2EFE2] shadow-lg shadow-black/10 backdrop-blur-xl">
       {/* Top brand accent line */}
-      <div className="h-[1.5px] w-full bg-gradient-to-r from-transparent via-primary-500 to-transparent opacity-60" />
+      <div className="h-[1.5px] w-full bg-gradient-to-r from-transparent via-[#697C70] to-transparent opacity-70" />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex h-16 items-center justify-between px-0">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="flex h-16 items-center justify-between gap-3 px-0">
 
           {/* ─── Logo ─── */}
           <Link to="/" className="flex items-center gap-2.5 group" id="nav-logo">
@@ -103,7 +108,7 @@ export default function Navbar() {
               PB
               <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/20 to-white/0 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
             </div>
-            <span className="text-lg font-black text-slate-900 dark:text-white group-hover:text-transparent group-hover:bg-clip-text transition-all duration-300"
+            <span className="text-lg font-black text-white group-hover:text-transparent group-hover:bg-clip-text transition-all duration-300"
               style={{ '--hover-gradient': 'linear-gradient(135deg, #697C70, #4F6056, #2D3536)' }}>
               <span className="group-hover:brand-text">PeerBridge</span>
             </span>
@@ -118,10 +123,10 @@ export default function Navbar() {
                     key={link.to}
                     to={link.to}
                     id={link.id}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all duration-200 ${
+                    className={`min-h-9 flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all duration-200 ${
                       isActive(link.to)
                         ? 'text-white'
-                        : 'text-slate-600 hover:bg-slate-200 hover:text-slate-950 dark:text-slate-400 dark:hover:bg-slate-700/70 dark:hover:text-white'
+                        : 'text-[#F2EFE2]/75 hover:bg-[#2D3536] hover:text-white'
                     }`}
                     style={isActive(link.to) ? {
                       background: 'linear-gradient(135deg, #697C70, #4F6056, #2D3536)',
@@ -134,7 +139,7 @@ export default function Navbar() {
                 ))}
 
                 {/* Divider */}
-                <div className="w-px h-5 bg-slate-200 dark:bg-white/10 mx-1.5" />
+                <div className="w-px h-5 bg-[#4F6056] mx-1.5" />
 
                 {/* Notifications */}
                 <NotificationBell />
@@ -147,9 +152,10 @@ export default function Navbar() {
                   <button
                     id="nav-profile-avatar"
                     onClick={() => setProfileOpen(!profileOpen)}
-                    className="flex items-center gap-2 p-1 rounded-xl hover:bg-slate-100 dark:hover:bg-white/6 transition-all duration-200 group"
+                    className="group flex items-center gap-2 rounded-xl p-1.5 transition-all duration-200 hover:bg-[#2D3536] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#98AA9D]"
                     aria-label="Profile menu"
                     aria-expanded={profileOpen}
+                    aria-haspopup="menu"
                   >
                     {/* DiceBear Avatar */}
                     <div className="w-8 h-8 rounded-full overflow-hidden ring-2 ring-transparent group-hover:ring-primary-500/40 transition-all duration-200 bg-gradient-to-br from-primary-300 to-primary-700">
@@ -162,7 +168,7 @@ export default function Navbar() {
                     </div>
                     {/* Chevron */}
                     <svg
-                      className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${profileOpen ? 'rotate-180' : ''}`}
+                      className={`w-3.5 h-3.5 text-[#B3C9D6] transition-transform duration-200 ${profileOpen ? 'rotate-180' : ''}`}
                       fill="none" stroke="currentColor" viewBox="0 0 24 24"
                     >
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 9l-7 7-7-7" />
@@ -171,17 +177,17 @@ export default function Navbar() {
 
                   {/* Dropdown */}
                   {profileOpen && (
-                    <div className="absolute right-0 mt-2 w-64 rounded-2xl overflow-hidden animate-fade-in origin-top-right"
+                    <div role="menu" className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] origin-top-right overflow-hidden rounded-2xl animate-fade-in"
                       style={{
-                        background: isDark ? 'rgba(13,13,20,0.95)' : 'rgba(255,255,255,0.95)',
+                        background: isDark ? 'rgba(45,53,54,0.98)' : 'rgba(250,248,242,0.98)',
                         backdropFilter: 'blur(24px)',
-                        border: isDark ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(226,232,240,0.8)',
+                        border: isDark ? '1px solid rgba(152,170,157,0.18)' : '1px solid rgba(105,124,112,0.22)',
                         boxShadow: isDark
-                          ? '0 20px 60px rgba(0,0,0,0.6), 0 0 0 1px rgba(108,122,137,0.1)'
-                          : '0 20px 60px rgba(0,0,0,0.12)',
+                          ? '0 20px 60px rgba(0,0,0,0.55), 0 0 0 1px rgba(152,170,157,0.12)'
+                          : '0 16px 48px rgba(45,53,54,0.16)',
                       }}>
                       {/* User Info Header */}
-                      <div className="px-4 pt-4 pb-3 border-b border-slate-100 dark:border-white/6">
+                      <div className="border-b border-surface-200 px-4 pb-3 pt-4 dark:border-surface-700">
                         <div className="flex items-center gap-3 mb-2">
                           <div className="w-10 h-10 rounded-full overflow-hidden bg-gradient-to-br from-primary-300 to-primary-700 flex-shrink-0">
                             <img
@@ -200,7 +206,7 @@ export default function Navbar() {
                         </div>
                         {user?.role && (
                           <span className={`inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${
-                            user.role === 'faculty' || user.role === 'admin' || user.role === 'super_admin'
+                            user.role === 'faculty' || user.role === 'admin' || user.role === 'department_admin' || user.role === 'super_admin'
                               ? 'bg-mist-500/15 text-mist-700 dark:text-mist-300 border border-mist-500/20'
                               : 'bg-eucalyptus-500/15 text-eucalyptus-700 dark:text-eucalyptus-300 border border-eucalyptus-500/20'
                           }`}>
@@ -215,7 +221,8 @@ export default function Navbar() {
                         <Link
                           to="/profile"
                           id="nav-profile"
-                          className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-700/70 dark:hover:text-white transition-colors"
+                          role="menuitem"
+                          className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-surface-700 transition-colors hover:bg-eucalyptus-100 hover:text-surface-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-eucalyptus-500 dark:text-surface-300 dark:hover:bg-surface-800 dark:hover:text-white"
                           onClick={() => setProfileOpen(false)}
                         >
                           <UserIcon size={15} className="text-slate-400" />
@@ -225,7 +232,8 @@ export default function Navbar() {
                           <Link
                             to="/dashboard"
                             id="nav-dropdown-dashboard"
-                            className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-700/70 dark:hover:text-white transition-colors"
+                            role="menuitem"
+                            className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-surface-700 transition-colors hover:bg-eucalyptus-100 hover:text-surface-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-eucalyptus-500 dark:text-surface-300 dark:hover:bg-surface-800 dark:hover:text-white"
                             onClick={() => setProfileOpen(false)}
                           >
                             <GridIcon size={15} className="text-slate-400" />
@@ -235,11 +243,12 @@ export default function Navbar() {
                       </div>
 
                       {/* Logout */}
-                      <div className="border-t border-slate-100 dark:border-white/6 py-1.5">
+                      <div className="border-t border-surface-200 py-1.5 dark:border-surface-700">
                         <button
                           id="nav-logout"
                           onClick={handleLogout}
-                          className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-soot-600 dark:text-soot-300 hover:bg-soot-500/10 transition-colors"
+                          role="menuitem"
+                          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-soot-600 transition-colors hover:bg-soot-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-eucalyptus-500 dark:text-soot-300 dark:hover:bg-soot-500/10"
                         >
                           <LogoutIcon size={15} />
                           Sign Out
@@ -255,7 +264,7 @@ export default function Navbar() {
                 <Link
                   to="/login"
                   id="nav-login"
-                  className="rounded-xl px-4 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/6 dark:hover:text-white"
+                  className="rounded-xl px-4 py-2 text-sm font-semibold text-[#F2EFE2]/80 transition-colors hover:bg-[#2D3536] hover:text-white"
                 >
                   Log In
                 </Link>
@@ -276,16 +285,16 @@ export default function Navbar() {
             <button
               id="mobile-menu-toggle"
               onClick={() => setMobileOpen(!mobileOpen)}
-              className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/6 transition-colors"
+              className="p-2 rounded-xl text-[#B3C9D6] hover:bg-[#2D3536] hover:text-white transition-colors"
               aria-label="Toggle mobile menu"
               aria-expanded={mobileOpen}
             >
               {mobileOpen ? (
-                <svg className="w-5 h-5 text-slate-700 dark:text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M6 18L18 6M6 6l12 12" />
                 </svg>
               ) : (
-                <svg className="w-5 h-5 text-slate-700 dark:text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M4 6h16M4 12h16M4 18h16" />
                 </svg>
               )}
@@ -296,17 +305,17 @@ export default function Navbar() {
 
       {/* ─── Mobile Menu Panel ─── */}
       {mobileOpen && (
-        <div className="lg:hidden border-t border-slate-200 dark:border-white/6 animate-slide-down"
+        <div className="animate-slide-down border-t border-surface-200 lg:hidden dark:border-surface-700"
           style={{
-            background: isDark ? 'rgba(9,9,14,0.97)' : 'rgba(255,255,255,0.97)',
+            background: isDark ? 'rgba(29,35,36,0.98)' : 'rgba(250,248,242,0.98)',
             backdropFilter: 'blur(20px)',
           }}>
           <div className="px-4 py-4 space-y-1 max-h-[80vh] overflow-y-auto">
             {isAuthenticated ? (
               <>
                 {/* Mobile Profile Header */}
-                <div className="flex items-center gap-3 p-3 mb-3 rounded-2xl"
-                  style={{ background: isDark ? 'rgba(17,17,24,0.6)' : 'rgba(248,250,252,1)', border: isDark ? '1px solid rgba(255,255,255,0.06)' : '1px solid rgba(226,232,240,0.8)' }}>
+                <div className="mb-3 flex items-center gap-3 rounded-2xl p-3"
+                  style={{ background: isDark ? 'rgba(45,53,54,0.88)' : 'rgba(255,255,255,0.88)', border: isDark ? '1px solid rgba(152,170,157,0.18)' : '1px solid rgba(105,124,112,0.22)' }}>
                   <div className="w-12 h-12 rounded-full overflow-hidden bg-gradient-to-br from-primary-300 to-primary-700 flex-shrink-0">
                     <img src={dicebearUrl(avatarSeed)} alt="Avatar" className="w-full h-full object-cover"
                       onError={(e) => { e.target.style.display = 'none'; }} />
@@ -315,10 +324,10 @@ export default function Navbar() {
                     <p className="text-sm font-bold text-slate-900 dark:text-white">Anonymous User</p>
                     <p className="text-xs text-slate-500 dark:text-slate-400 font-mono truncate">{user?.anonymous_id || '—'}</p>
                     {user?.role && (
-                      <span className={`inline-flex items-center gap-1 mt-0.5 text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
-                        user.role === 'faculty' || user.role === 'admin'
-                          ? 'bg-mist-500/15 text-mist-600 dark:text-mist-300'
-                          : 'bg-eucalyptus-500/15 text-eucalyptus-600 dark:text-eucalyptus-300'
+                      <span className={`mt-0.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-bold uppercase tracking-wider ${
+                        user.role === 'faculty' || user.role === 'admin' || user.role === 'department_admin' || user.role === 'super_admin'
+                          ? 'border-mist-400/30 bg-mist-500/15 text-mist-700 dark:text-mist-300'
+                          : 'border-eucalyptus-400/30 bg-eucalyptus-500/15 text-eucalyptus-700 dark:text-eucalyptus-300'
                       }`}>
                         {user.role}
                       </span>
@@ -334,7 +343,7 @@ export default function Navbar() {
                     className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all ${
                       isActive(link.to) ? 'text-white' : 'text-slate-700 hover:bg-slate-200 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-700/70 dark:hover:text-white'
                     }`}
-                    style={isActive(link.to) ? { background: 'linear-gradient(135deg, #6c7a89, #596674, #414c57)' } : {}}
+                    style={isActive(link.to) ? { background: 'linear-gradient(135deg, #697C70, #4F6056, #2D3536)' } : {}}
                   >
                     {link.icon && <link.icon size={16} />}
                     {link.label}
@@ -345,7 +354,7 @@ export default function Navbar() {
                   className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all ${
                     isActive('/profile') ? 'text-white' : 'text-slate-700 hover:bg-slate-200 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-700/70 dark:hover:text-white'
                   }`}
-                  style={isActive('/profile') ? { background: 'linear-gradient(135deg, #6c7a89, #596674, #414c57)' } : {}}>
+                  style={isActive('/profile') ? { background: 'linear-gradient(135deg, #697C70, #4F6056, #2D3536)' } : {}}>
                   <UserIcon size={16} />
                   My Profile
                 </Link>
@@ -383,15 +392,15 @@ function ThemeToggleBtn({ isDark, toggleTheme }) {
     <button
       id="theme-toggle"
       onClick={toggleTheme}
-      className="p-2 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-700/70 transition-all duration-200 group"
+      className="rounded-xl border border-[#4F6056]/70 bg-[#2D3536] p-2 text-[#B3C9D6] transition-all duration-200 group hover:bg-[#4F6056] hover:text-white"
       aria-label="Toggle theme"
     >
       {isDark ? (
-        <svg className="w-4 h-4 text-mist-500 group-hover:rotate-12 transition-transform duration-300" fill="currentColor" viewBox="0 0 20 20">
+        <svg className="w-4 h-4 transition-transform duration-300 group-hover:rotate-12" fill="currentColor" viewBox="0 0 20 20">
           <path fillRule="evenodd" d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z" clipRule="evenodd" />
         </svg>
       ) : (
-        <svg className="w-4 h-4 text-slate-500 group-hover:-rotate-12 transition-transform duration-300 p-0" fill="currentColor" viewBox="0 0 20 20">
+        <svg className="w-4 h-4 p-0 transition-transform duration-300 group-hover:-rotate-12" fill="currentColor" viewBox="0 0 20 20">
           <path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z" />
         </svg>
       )}

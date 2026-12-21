@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useLocation } from 'react-router-dom';
-import { Plus, Search, Filter, BookOpen, Users, Star, GraduationCap, CheckCircle } from 'lucide-react';
+import { Plus, Search, BookOpen, Star, GraduationCap, CheckCircle, ShieldCheck } from 'lucide-react';
 import AppShell from '../components/layout/AppShell';
 import PageHeader from '../components/layout/PageHeader';
 import RequestCard from '../components/academic/RequestCard';
@@ -44,7 +44,9 @@ const AcademicBoard = () => {
     if (user?.role === 'faculty') {
       fetchTrends();
     }
-    checkHelperStatus();
+    if (user?.role === 'student') {
+      checkHelperStatus();
+    }
 
     if (!socket) return;
 
@@ -152,6 +154,10 @@ const AcademicBoard = () => {
   };
 
   const handleOfferHelp = (requestId) => {
+    if (user?.role !== 'student') {
+      toast.error('Only students can offer peer help.');
+      return;
+    }
     if (socket) {
       socket.emit('academic:offer_help', { request_id: requestId });
       toast.success('Offer sent. Chat opens after the helper accepts.');
@@ -159,6 +165,10 @@ const AcademicBoard = () => {
   };
 
   const handleRegisterHelper = async () => {
+    if (user?.role !== 'student') {
+      toast.error('Only students can register as academic helpers.');
+      return;
+    }
     try {
       // Placeholder: default subjects
       await api.post('/academic/helper/register', { subjects: ['Computer Science', 'Mathematics'] });
@@ -181,8 +191,7 @@ const AcademicBoard = () => {
           title={
             <span className="flex items-center">
               <div
-                className="w-10 h-10 rounded-xl mr-3 flex items-center justify-center text-white shadow-md shadow-pink-500/20 shrink-0"
-                style={{ background: 'linear-gradient(135deg, #6c7a89, #596674, #414c57)' }}
+                className="mr-3 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-eucalyptus-400/30 bg-eucalyptus-700 text-white shadow-md shadow-eucalyptus-700/20"
               >
                 <GraduationCap className="w-6 h-6" />
               </div>
@@ -190,27 +199,26 @@ const AcademicBoard = () => {
             </span>
           }
           subtitle="Trust-Based Secure Dashboard"
-          myId={user?.anonymous_id}
           actions={
             <>
               {user?.role === 'faculty' && (
-                <div className="flex bg-slate-100/80 dark:bg-white/[0.04] border border-slate-200/60 dark:border-white/10 rounded-xl p-1">
+                <div className="glass-card flex w-full rounded-2xl border border-eucalyptus-400/25 p-1 shadow-sm dark:border-eucalyptus-400/15 sm:w-auto">
                   <button
                     onClick={() => setActiveTab('board')}
-                    className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+                    className={`min-h-10 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
                       activeTab === 'board'
-                        ? 'btn-primary text-white'
-                        : 'text-slate-500 hover:text-slate-800 dark:hover:text-white'
+                        ? 'bg-eucalyptus-700 text-white shadow-sm'
+                        : 'text-surface-600 hover:bg-eucalyptus-50 hover:text-surface-900 dark:text-surface-300 dark:hover:bg-surface-800 dark:hover:text-white'
                     }`}
                   >
                     Board
                   </button>
                   <button
                     onClick={() => setActiveTab('trends')}
-                    className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+                    className={`min-h-10 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
                       activeTab === 'trends'
-                        ? 'btn-primary text-white'
-                        : 'text-slate-500 hover:text-slate-800 dark:hover:text-white'
+                        ? 'bg-eucalyptus-700 text-white shadow-sm'
+                        : 'text-surface-600 hover:bg-eucalyptus-50 hover:text-surface-900 dark:text-surface-300 dark:hover:bg-surface-800 dark:hover:text-white'
                     }`}
                   >
                     Trends
@@ -219,23 +227,23 @@ const AcademicBoard = () => {
               )}
 
               {user?.role === 'student' && (
-                <div className="flex bg-slate-100/80 dark:bg-white/[0.04] border border-slate-200/60 dark:border-white/10 rounded-xl p-1">
+                <div className="glass-card flex rounded-2xl border border-eucalyptus-400/25 p-1 shadow-sm dark:border-eucalyptus-400/15">
                   <button
                     onClick={() => setActiveTab('board')}
-                    className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+                    className={`min-h-10 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
                       activeTab === 'board'
-                        ? 'btn-primary text-white'
-                        : 'text-slate-500 hover:text-slate-800 dark:hover:text-white'
+                        ? 'bg-eucalyptus-700 text-white shadow-sm'
+                        : 'text-surface-600 hover:bg-eucalyptus-50 hover:text-surface-900 dark:text-surface-300 dark:hover:bg-surface-800 dark:hover:text-white'
                     }`}
                   >
                     Board
                   </button>
                   <button
                     onClick={() => { setActiveTab('mine'); fetchMyRequests(); }}
-                    className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+                    className={`min-h-10 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
                       activeTab === 'mine'
-                        ? 'btn-primary text-white'
-                        : 'text-slate-500 hover:text-slate-800 dark:hover:text-white'
+                        ? 'bg-eucalyptus-700 text-white shadow-sm'
+                        : 'text-surface-600 hover:bg-eucalyptus-50 hover:text-surface-900 dark:text-surface-300 dark:hover:bg-surface-800 dark:hover:text-white'
                     }`}
                   >
                     My Requests
@@ -246,7 +254,7 @@ const AcademicBoard = () => {
               {user?.role !== 'faculty' && (
                 <button
                   onClick={() => setIsModalOpen(true)}
-                  className="btn-primary px-5 py-2.5 rounded-xl font-bold text-xs flex items-center shadow-lg shadow-pink-500/20"
+                  className="btn-primary flex min-h-11 items-center rounded-xl px-5 py-2.5 text-sm font-bold"
                 >
                   <Plus className="w-4 h-4 mr-1.5" />
                   Ask for Help
@@ -267,7 +275,7 @@ const AcademicBoard = () => {
         {activeTab === 'board' ? (
           <>
             {/* Filters & Actions */}
-            <div className="glass-card rounded-2xl p-4 sm:p-5 mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4 border border-white/10">
+            <div className="glass-card mb-6 flex flex-col justify-between gap-4 rounded-2xl border border-eucalyptus-400/25 p-4 shadow-sm dark:border-eucalyptus-400/15 sm:p-5 md:flex-row md:items-center">
               <div className="flex flex-wrap items-center gap-3">
                 <div className="relative">
                   <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -291,18 +299,26 @@ const AcademicBoard = () => {
               </div>
 
               <div className="flex items-center space-x-3">
-                {!isHelper ? (
-                  <button
-                    onClick={handleRegisterHelper}
-                    className="flex items-center space-x-2 text-pink-600 dark:text-pink-400 hover:bg-pink-500/10 px-4 py-2 rounded-xl transition-colors text-xs font-bold border border-pink-500/20"
-                  >
-                    <Star className="w-4 h-4" />
-                    <span>Become a Helper</span>
-                  </button>
-                ) : (
-                  <div className="flex items-center space-x-2 text-eucalyptus-600 bg-eucalyptus-500/10 border border-eucalyptus-500/20 px-3.5 py-1.5 rounded-xl">
-                    <CheckCircle className="w-4 h-4" />
-                    <span className="text-xs font-bold uppercase tracking-wide">Active Helper</span>
+                {user?.role === 'student' && (
+                  !isHelper ? (
+                    <button
+                      onClick={handleRegisterHelper}
+                      className="flex min-h-10 items-center gap-2 rounded-xl border border-eucalyptus-400/30 bg-eucalyptus-100 px-4 py-2 text-xs font-bold text-eucalyptus-800 transition-colors hover:border-eucalyptus-500/50 hover:bg-eucalyptus-200 dark:border-eucalyptus-400/20 dark:bg-eucalyptus-500/10 dark:text-eucalyptus-200"
+                    >
+                      <Star className="w-4 h-4" />
+                      <span>Become a Helper</span>
+                    </button>
+                  ) : (
+                    <div className="flex min-h-10 items-center gap-2 rounded-xl border border-eucalyptus-400/30 bg-eucalyptus-100 px-3.5 py-1.5 text-eucalyptus-800 dark:border-eucalyptus-400/20 dark:bg-eucalyptus-500/10 dark:text-eucalyptus-200">
+                      <CheckCircle className="w-4 h-4" />
+                      <span className="text-xs font-bold uppercase tracking-wide">Active Helper</span>
+                    </div>
+                  )
+                )}
+                {user?.role === 'faculty' && (
+                  <div className="flex min-h-10 items-center gap-2 rounded-xl border border-surface-200/80 bg-surface-50 px-3.5 py-1.5 text-xs font-semibold text-surface-600 dark:border-surface-700 dark:bg-surface-800 dark:text-surface-300">
+                    <ShieldCheck className="h-4 w-4" />
+                    <span>Faculty can review trends and academic requests</span>
                   </div>
                 )}
               </div>
@@ -310,7 +326,7 @@ const AcademicBoard = () => {
 
             {/* Grid */}
             {isLoading ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3" aria-label="Loading academic requests">
                 {[1, 2, 3, 4, 5, 6].map(i => (
                   <div key={i} className="h-64 glass-card animate-pulse rounded-2xl" />
                 ))}
@@ -323,31 +339,31 @@ const AcademicBoard = () => {
                     request={request} 
                     onOfferHelp={handleOfferHelp}
                     onViewDetail={(r) => setSelectedRequest(r)}
-                    isHelper={isHelper}
+                    isHelper={user?.role === 'student' && isHelper}
                   />
                 ))}
               </div>
             ) : (
-              <div className="text-center py-20 glass-card rounded-3xl border border-white/10">
-                <BookOpen className="w-14 h-14 text-pink-500/40 mx-auto mb-3" />
-                <h3 className="text-base font-bold text-slate-700 dark:text-slate-200">No help requests found</h3>
-                <p className="text-xs text-slate-400 mt-1">Be the first to ask or choose a different subject filter.</p>
+              <div className="glass-card rounded-3xl border border-eucalyptus-400/25 px-6 py-16 text-center shadow-sm dark:border-eucalyptus-400/15">
+                <BookOpen className="mx-auto mb-3 h-14 w-14 text-eucalyptus-500/70 dark:text-eucalyptus-300/70" />
+                <h3 className="text-base font-bold text-surface-700 dark:text-surface-200">No help requests found</h3>
+                <p className="mt-1 text-xs text-surface-500 dark:text-surface-400">Be the first to ask or choose a different subject filter.</p>
               </div>
             )}
           </>
         ) : activeTab === 'mine' ? (
           <div className="space-y-4">
             {myRequests.length === 0 ? (
-              <div className="text-center py-16 glass-card rounded-3xl border border-white/10">
-                <BookOpen className="w-12 h-12 text-pink-500/40 mx-auto mb-3" />
-                <h3 className="text-base font-bold text-slate-700 dark:text-slate-200">No requests submitted yet</h3>
+              <div className="glass-card rounded-3xl border border-eucalyptus-400/25 px-6 py-16 text-center shadow-sm dark:border-eucalyptus-400/15">
+                <BookOpen className="mx-auto mb-3 h-12 w-12 text-eucalyptus-500/70 dark:text-eucalyptus-300/70" />
+                <h3 className="text-base font-bold text-surface-700 dark:text-surface-200">No requests submitted yet</h3>
               </div>
             ) : (
               myRequests.map((req) => (
-                <div key={req.id} className="glass-card rounded-2xl p-5 border border-slate-200/70 dark:border-white/10 space-y-3">
+                <div key={req.id} className="glass-card space-y-3 rounded-2xl border border-eucalyptus-400/25 p-5 shadow-sm dark:border-eucalyptus-400/15">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <span className="text-xs font-mono text-pink-500 font-bold">{req.subject}</span>
+                      <span className="text-xs font-mono font-bold text-eucalyptus-700 dark:text-eucalyptus-300">{req.subject}</span>
                       <h3 className="text-base font-bold text-slate-900 dark:text-white">{req.title}</h3>
                     </div>
                     <div className="flex items-center gap-2">
@@ -407,7 +423,8 @@ const AcademicBoard = () => {
           onClose={() => setSelectedRequest(null)}
           request={selectedRequest}
           onOfferHelp={handleOfferHelp}
-          isHelper={isHelper}
+          isHelper={user?.role === 'student' && isHelper}
+          role={user?.role}
         />
     </AppShell>
   );

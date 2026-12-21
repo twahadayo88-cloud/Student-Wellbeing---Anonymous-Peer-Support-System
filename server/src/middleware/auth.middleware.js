@@ -4,7 +4,7 @@ const AppError = require('../utils/AppError');
 const authService = require('../modules/auth/auth.service');
 const { query } = require('../config/db.config');
 
-async function protect(req, res, next) {
+async function authenticate(req, res, next, allowScheduledDeletion) {
   let token;
 
   if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
@@ -36,7 +36,7 @@ async function protect(req, res, next) {
 
     // Check account lock / soft-delete status
     const [userRows] = await query(
-      'SELECT is_locked, lock_until, is_deleted FROM users WHERE id = ?',
+      'SELECT role, is_locked, lock_until, is_deleted, session_version, deletion_scheduled_at FROM users WHERE id = ?',
       [decoded.user_id]
     );
     const account = userRows[0];
@@ -44,15 +44,34 @@ async function protect(req, res, next) {
       next(AppError.unauthorized('Account is no longer active'));
       return;
     }
+    if (account.deletion_scheduled_at && !allowScheduledDeletion) {
+      next(AppError.unauthorized('Account access is suspended while deletion is pending.'));
+      return;
+    }
+    const tokenSessionVersion = Number(decoded.session_version || 0);
+    const currentSessionVersion = Number(account.session_version || 0);
+    if (tokenSessionVersion !== currentSessionVersion) {
+      next(AppError.unauthorized('Session has been invalidated. Please login again.'));
+      return;
+    }
     if (account.is_locked && (!account.lock_until || new Date(account.lock_until) > new Date())) {
       next(AppError.unauthorized('Your account is currently locked'));
       return;
     }
 
+    req.user = { ...decoded, role: account.role };
     next();
   } catch (error) {
     next(AppError.unauthorized('Token is invalid or expired'));
   }
+}
+
+function protect(req, res, next) {
+  return authenticate(req, res, next, false);
+}
+
+function protectDeletionCancellation(req, res, next) {
+  return authenticate(req, res, next, true);
 }
 
 /**
@@ -69,4 +88,4 @@ function restrictTo(...roles) {
   };
 }
 
-module.exports = { protect, restrictTo };
+module.exports = { protect, protectDeletionCancellation, restrictTo };

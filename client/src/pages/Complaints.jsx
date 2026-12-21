@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { AlertTriangle, ShieldAlert, ChevronDown } from 'lucide-react';
@@ -71,12 +71,12 @@ const SubmitForm = ({ onSubmitted }) => {
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       <div>
-        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-gray-400 mb-1.5">
+        <label className="block text-xs font-semibold uppercase tracking-wider text-surface-700 dark:text-surface-300 mb-1.5">
           Peer Anonymous ID <span className="text-slate-400 dark:text-surface-400 font-normal lowercase">(optional when reporting content)</span>
         </label>
         <input
           type="text"
-          className="w-full rounded-xl border border-slate-300 dark:border-slate-800 bg-white dark:bg-[#09090e] text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-gray-500 px-4 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-pink-500"
+          className="input-field font-mono"
           placeholder="e.g. PEER-9A3F2"
           value={anonymousId}
           onChange={e => setAnonymousId(e.target.value)}
@@ -85,13 +85,13 @@ const SubmitForm = ({ onSubmitted }) => {
       </div>
 
       <div>
-        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-gray-400 mb-1.5">
+        <label className="block text-xs font-semibold uppercase tracking-wider text-surface-700 dark:text-surface-300 mb-1.5">
           Evidence Reference <span className="text-slate-400 dark:text-surface-400 font-normal lowercase">(optional; required if no peer ID)</span>
         </label>
         <input
           type="text"
           maxLength={255}
-          className="w-full rounded-xl border border-slate-300 dark:border-slate-800 bg-white dark:bg-[#09090e] text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-gray-500 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-pink-500"
+          className="input-field"
           placeholder="Message or post reference URL/ID"
           value={evidenceRef}
           onChange={e => setEvidenceRef(e.target.value)}
@@ -99,12 +99,12 @@ const SubmitForm = ({ onSubmitted }) => {
       </div>
 
       <div>
-        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-gray-400 mb-1.5">
-          Category <span className="text-pink-500">*</span>
+        <label className="block text-xs font-semibold uppercase tracking-wider text-surface-700 dark:text-surface-300 mb-1.5">
+          Category <span className="text-eucalyptus-600 dark:text-eucalyptus-300">*</span>
         </label>
         <div className="relative">
           <select
-            className="w-full rounded-xl border border-slate-300 dark:border-slate-800 bg-white dark:bg-[#09090e] text-slate-900 dark:text-white px-4 py-2.5 text-sm appearance-none focus:outline-none focus:ring-2 focus:ring-pink-500"
+            className="input-field appearance-none"
             value={category}
             onChange={e => setCategory(e.target.value)}
           >
@@ -118,14 +118,14 @@ const SubmitForm = ({ onSubmitted }) => {
       </div>
 
       <div>
-        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-gray-400 mb-1.5">
-          Incident Details <span className="text-pink-500">*</span>
+        <label className="block text-xs font-semibold uppercase tracking-wider text-surface-700 dark:text-surface-300 mb-1.5">
+          Incident Details <span className="text-eucalyptus-600 dark:text-eucalyptus-300">*</span>
           <span className="text-slate-400 dark:text-surface-500 font-normal lowercase ml-1">(min 10 characters)</span>
         </label>
         <textarea
           rows={4}
           maxLength={1000}
-          className="w-full rounded-xl border border-slate-300 dark:border-slate-800 bg-white dark:bg-[#09090e] text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-gray-500 px-4 py-3 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-pink-500 leading-relaxed"
+          className="input-field resize-none leading-relaxed"
           placeholder="Describe the incident clearly and factually…"
           value={reason}
           onChange={e => setReason(e.target.value)}
@@ -150,15 +150,41 @@ const MyComplaints = ({ refresh }) => {
   const shouldReduceMotion = useReducedMotion();
   const [complaints, setComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [retrying, setRetrying] = useState(false);
+  const requestRef = useRef(false);
+
+  const loadComplaints = useCallback(async () => {
+    if (requestRef.current) return;
+    requestRef.current = true;
+    setLoading(true);
+    setRetrying(true);
+    setError('');
+    try {
+      const response = await api.get('/complaints/my');
+      setComplaints(response.data.data || []);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not load your complaint history.');
+    } finally {
+      setLoading(false);
+      setRetrying(false);
+      requestRef.current = false;
+    }
+  }, []);
 
   useEffect(() => {
-    api.get('/complaints/my')
-      .then(r => setComplaints(r.data.data || []))
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [refresh]);
+    loadComplaints();
+  }, [refresh, loadComplaints]);
 
   if (loading) return <div className="py-10 text-center text-slate-500 dark:text-surface-400 text-sm">Loading reports…</div>;
+  if (error) return (
+    <div className="rounded-2xl border border-soot-300/40 bg-soot-100/70 p-6 text-center dark:border-soot-700/40 dark:bg-soot-500/10">
+      <p className="text-sm font-semibold text-soot-800 dark:text-soot-200">{error}</p>
+      <button type="button" onClick={loadComplaints} disabled={retrying} className="btn-secondary mt-4 min-h-10 px-4 py-2 text-xs">
+        {retrying ? 'Retrying...' : 'Retry'}
+      </button>
+    </div>
+  );
   if (!complaints.length) return (
     <div className="py-10 text-center text-slate-500 dark:text-surface-400 text-sm">No complaints filed yet.</div>
   );
@@ -229,9 +255,9 @@ const Complaints = () => {
 
   if (!isStudent) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-slate-50 dark:bg-[#09090e]">
-        <div className="text-center p-10 glass-card max-w-md mx-auto bg-white dark:bg-[#111118] border border-slate-200 dark:border-slate-800">
-          <AlertTriangle className="w-12 h-12 text-pink-500 mx-auto mb-4" />
+      <div className="flex min-h-screen items-center justify-center bg-warm-plaster-50 dark:bg-soot-900">
+        <div className="mx-auto max-w-md border border-surface-200 bg-white p-10 text-center glass-card dark:border-surface-700 dark:bg-surface-900">
+          <AlertTriangle className="mx-auto mb-4 h-12 w-12 text-mist-700 dark:text-mist-300" />
           <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-2">Faculty &amp; Admin Review</h2>
           <p className="text-slate-500 dark:text-surface-400 text-xs leading-relaxed">
             The student complaint intake portal is restricted to students. Faculty and administrators can resolve reports in the Review Portal.
@@ -247,7 +273,6 @@ const Complaints = () => {
         <PageHeader
           title={<>Trust &amp; Safety <span className="brand-text">Complaints</span></>}
           subtitle="Trust-Based Secure Dashboard"
-          myId={user?.anonymous_id}
         />
 
         <div className="flex items-start gap-3 bg-soot-50 dark:bg-soot-950/30 border border-soot-300 dark:border-soot-800/50 rounded-2xl px-5 py-4">
@@ -258,7 +283,7 @@ const Complaints = () => {
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-2 bg-slate-100 dark:bg-[#111118] border border-slate-200 dark:border-slate-800 rounded-2xl p-1.5">
+        <div className="glass-card flex gap-2 rounded-2xl border border-eucalyptus-400/25 p-1.5 shadow-sm dark:border-eucalyptus-400/15">
           {[
             { key: 'submit', label: 'New Complaint' },
             { key: 'mine',   label: 'My Complaints' },
@@ -277,7 +302,7 @@ const Complaints = () => {
                   layoutId="complaints-tab-indicator"
                   aria-hidden="true"
                   transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18, ease: 'easeOut' }}
-                  className="absolute inset-0 -z-10 rounded-xl bg-gradient-to-r from-primary-500 to-primary-700 shadow-sm"
+                  className="absolute inset-0 -z-10 rounded-xl bg-gradient-to-r from-eucalyptus-600 to-soot-700 shadow-sm"
                 />
               )}
               {t.label}
@@ -293,7 +318,7 @@ const Complaints = () => {
           animate={{ opacity: 1, y: 0 }}
           exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
           transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.16 }}
-          className="glass-card-brand rounded-3xl p-6 sm:p-8 bg-white dark:bg-[#111118] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
+          className="glass-card-brand rounded-3xl border border-eucalyptus-400/25 p-5 text-surface-900 shadow-lg dark:border-eucalyptus-400/15 dark:text-surface-100 sm:p-8"
         >
           {tab === 'submit' ? (
             <SubmitForm onSubmitted={handleSubmitted} />

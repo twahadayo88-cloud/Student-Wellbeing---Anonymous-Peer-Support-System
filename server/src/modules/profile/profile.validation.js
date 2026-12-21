@@ -39,6 +39,9 @@ function validateProfileUpdate(body, role) {
   if (body.behavior_score !== undefined) {
     throw AppError.forbidden('Cannot modify behavior_score');
   }
+  if (role === 'department_admin' && body.department !== undefined) {
+    throw AppError.forbidden('Department Admin department assignments can only be changed by a Super Admin');
+  }
 
   // ─── Faculty-Only Guards ────────────────────────────
   if (!isFaculty) {

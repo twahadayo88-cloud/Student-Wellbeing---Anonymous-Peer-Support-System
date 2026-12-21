@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X, UserRound, GraduationCap, ShieldCheck, Trash2, Save, LogOut } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -22,7 +22,12 @@ export default function Profile() {
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState('');
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
   const [socketReady, setSocketReady] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const profileRef = useRef(null);
+  const initialRequestRef = useRef(null);
+  const initialRequestGenerationRef = useRef(0);
 
   // Fields
   const [department, setDepartment] = useState('');
@@ -57,7 +62,8 @@ export default function Profile() {
   };
 
   // ─── Hydrate form fields from profile ─────────────────────────────
-  const hydrateFromProfile = (p) => {
+  const hydrateFromProfile = useCallback((p) => {
+    profileRef.current = p;
     setProfile(p);
     setDepartment(p.department || '');
     setSubjects(Array.isArray(p.subjects) ? p.subjects : []);
@@ -73,23 +79,62 @@ export default function Profile() {
       setDesignation(p.designation || '');
       setOfficeHours(Array.isArray(p.office_hours) ? p.office_hours : []);
     }
-  };
+  }, []);
 
-  // ─── Socket-based profile fetch ────────────────────────────────────
+  const fetchInitialProfile = useCallback(async () => {
+    if (initialRequestRef.current) return;
+
+    const generation = ++initialRequestGenerationRef.current;
+    initialRequestRef.current = true;
+    setLoadError('');
+    if (profileRef.current) {
+      setRetrying(true);
+    } else {
+      setLoading(true);
+    }
+
+    try {
+      const response = await api.get('/profile/me');
+      if (generation !== initialRequestGenerationRef.current) return;
+      const profileData = response.data?.data;
+      if (!profileData) {
+        throw new Error('The profile response did not contain profile data.');
+      }
+      hydrateFromProfile(profileData);
+    } catch (err) {
+      if (generation !== initialRequestGenerationRef.current) return;
+      setLoadError(err.response?.data?.message || err.message || 'Failed to load your profile.');
+    } finally {
+      if (generation === initialRequestGenerationRef.current) {
+        setLoading(false);
+        setRetrying(false);
+        initialRequestRef.current = false;
+      }
+    }
+  }, [hydrateFromProfile]);
+
+  // Initial profile loading always uses the authenticated HTTP endpoint.
   useEffect(() => {
-    if (!socket || !isConnected) return;
+    fetchInitialProfile();
+  }, [fetchInitialProfile]);
 
-    socket.emit('profile:get');
-    setSocketReady(true);
+  // Socket listeners provide live profile updates and reconnection refreshes.
+  useEffect(() => {
+    if (!socket) return;
 
     const onProfileData = (p) => {
+      initialRequestGenerationRef.current++;
+      initialRequestRef.current = false;
       hydrateFromProfile(p);
       setLoading(false);
+      setLoadError('');
     };
 
     const onProfileError = (err) => {
-      setError(err.message || 'Failed to load profile data.');
-      setLoading(false);
+      if (!profileRef.current) {
+        setLoadError(err.message || 'Failed to load profile data.');
+        setLoading(false);
+      }
     };
 
     const onBadgeUpgraded = (data) => {
@@ -100,12 +145,19 @@ export default function Profile() {
     socket.on('profile:error', onProfileError);
     socket.on('badge:tier_upgraded', onBadgeUpgraded);
 
+    if (isConnected) {
+      setSocketReady(true);
+      socket.emit('profile:get');
+    } else {
+      setSocketReady(false);
+    }
+
     return () => {
       socket.off('profile:data', onProfileData);
       socket.off('profile:error', onProfileError);
       socket.off('badge:tier_upgraded', onBadgeUpgraded);
     };
-  }, [socket, isConnected]);
+  }, [socket, isConnected, hydrateFromProfile]);
 
   // ─── Save via socket emit + consent via HTTP PATCH ────────────────
   const handleSave = async (e) => {
@@ -201,12 +253,31 @@ export default function Profile() {
   });
 
   // ─── Graceful Disconnect Fallback ──────────────────────────────────
-  if (loading) {
+  if (loadError && !profile) {
     return (
       <AppShell variant={usesSidebar ? 'sidebar' : 'navbar'} showFooter={false} contentClassName="flex min-h-[50vh] items-center justify-center">
-          <div className="text-center space-y-4">
-            <div className="w-10 h-10 rounded-full border-4 border-pink-500 border-t-transparent animate-spin mx-auto" />
-            <p className="text-slate-500 dark:text-slate-400">
+        <div className="glass-card mx-auto max-w-md rounded-2xl border border-soot-400/30 p-6 text-center dark:border-soot-700/50">
+          <h1 className="font-display text-lg font-bold text-surface-900 dark:text-white">Unable to load your profile</h1>
+          <p className="mt-2 text-sm text-surface-600 dark:text-surface-300">{loadError}</p>
+          <button
+            type="button"
+            onClick={fetchInitialProfile}
+            disabled={retrying}
+            className="btn-primary mt-5 min-h-11 px-5 py-2.5 text-sm"
+          >
+            {retrying ? 'Retrying...' : 'Retry'}
+          </button>
+        </div>
+      </AppShell>
+    );
+  }
+
+  if (loading && !profile) {
+    return (
+      <AppShell variant={usesSidebar ? 'sidebar' : 'navbar'} showFooter={false} contentClassName="flex min-h-[50vh] items-center justify-center">
+          <div className="glass-card mx-auto max-w-sm rounded-2xl border border-eucalyptus-400/25 px-8 py-10 text-center dark:border-eucalyptus-400/15">
+            <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-eucalyptus-600 border-t-transparent dark:border-eucalyptus-300" />
+            <p className="mt-4 text-sm font-semibold text-surface-600 dark:text-surface-300">
               {!isConnected && !socketReady
                 ? connError ? 'Connection lost — Reconnecting...' : 'Connecting...'
                 : 'Loading your profile...'}
@@ -220,9 +291,12 @@ export default function Profile() {
     <AppShell variant={usesSidebar ? 'sidebar' : 'navbar'} showFooter={false} maxWidth="max-w-5xl">
           <motion.div {...fadeUp()}>
             <PageHeader
-              title={<>My <span className="brand-text">Profile</span></>}
-              subtitle="Manage your academic details, privacy, and account"
-              myId={profile?.anonymous_id}
+              title={
+                <span>
+                  {isFaculty ? 'Faculty' : 'My'} <span className="brand-text">Profile</span>
+                </span>
+              }
+              subtitle={isFaculty ? 'Manage your academic identity, office hours, privacy, and account' : 'Manage your academic details, privacy, and account'}
               tone="light"
               actions={(
                 <div className="flex items-center gap-2">
@@ -241,19 +315,19 @@ export default function Profile() {
 
         {/* Reconnecting Banner */}
         {socketReady && !isConnected && (
-          <div className="mb-4 px-4 py-2 bg-mist-100 dark:bg-mist-900/20 border border-mist-300 dark:border-mist-700 rounded-xl text-mist-700 dark:text-mist-300 text-sm flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full border-2 border-mist-500 border-t-transparent animate-spin" />
+          <div className="mb-4 flex items-center gap-2 rounded-xl border border-mist-400/30 bg-mist-100/70 px-4 py-3 text-sm text-mist-800 dark:border-mist-700/40 dark:bg-mist-500/10 dark:text-mist-200">
+            <div className="h-3 w-3 animate-spin rounded-full border-2 border-mist-500 border-t-transparent" />
             Reconnecting — profile saves will use fallback HTTP mode.
           </div>
         )}
 
         <motion.form {...fadeUp(0.1)} onSubmit={handleSave} className="space-y-6">
           {/* Identity Section */}
-          <section className="relative overflow-hidden rounded-2xl border border-[#98AA9D]/30 bg-gradient-to-r from-[#2D3536] via-[#3A4645] to-[#697C70] p-5 shadow-lg sm:p-6">
-            <div className="absolute -right-10 -top-16 h-48 w-48 rounded-full bg-[#B3C9D6]/15 blur-3xl" />
-            <h2 className="relative mb-4 flex items-center gap-2 text-base font-extrabold tracking-tight text-[#F2EFE2]"><UserRound className="h-4 w-4 text-[#B3C9D6]" /> Identity &amp; Verification</h2>
+          <section className="relative overflow-hidden rounded-3xl border border-eucalyptus-400/30 bg-gradient-to-r from-surface-900 via-surface-800 to-eucalyptus-700 p-5 shadow-lg sm:p-7">
+            <div className="absolute -right-10 -top-16 h-48 w-48 rounded-full bg-mist-300/15 blur-3xl" />
+            <h2 className="relative mb-5 flex items-center gap-2 font-display text-lg font-bold tracking-tight text-[#F2EFE2]"><UserRound className="h-5 w-5 text-mist-300" /> Identity &amp; Verification</h2>
             <div className="relative flex flex-wrap items-center gap-4">
-              <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-[#B3C9D6]/40 bg-[#F2EFE2]/15 shadow-sm sm:h-16 sm:w-16">
+              <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-mist-300/40 bg-[#F2EFE2]/15 shadow-sm sm:h-20 sm:w-20">
                 <img
                   src={`https://api.dicebear.com/7.x/notionists/svg?seed=${encodeURIComponent(profile?.anonymous_id || 'PB')}&backgroundColor=transparent`}
                   alt="Your anonymous profile avatar"
@@ -261,8 +335,8 @@ export default function Profile() {
                 />
               </div>
               <div className="space-y-1">
-                <span className="block font-mono text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Autonomous Handle
+                <span className="block font-mono text-xs font-bold uppercase tracking-wider text-mist-300">
+                  Anonymous Handle
                 </span>
                 <span className="font-mono text-base font-extrabold text-white sm:text-lg">
                   {profile?.anonymous_id}
@@ -278,12 +352,12 @@ export default function Profile() {
 
           {/* Form Fields */}
           {!isAdminUI && (
-            <section className="space-y-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#111118] sm:p-8">
-              <h2 className="mb-2 flex items-center gap-2 text-lg font-extrabold text-slate-900 dark:text-white"><GraduationCap className="h-5 w-5 text-pink-500" /> Academic Data</h2>
+            <section className="glass-card space-y-6 rounded-3xl border border-eucalyptus-400/25 p-6 shadow-sm dark:border-eucalyptus-400/15 sm:p-8">
+              <h2 className="mb-4 flex items-center gap-2 font-display text-lg font-bold text-surface-900 dark:text-white"><GraduationCap className="h-5 w-5 text-eucalyptus-700 dark:text-eucalyptus-300" /> Academic Data</h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                  {isFaculty && (
                    <div className="md:col-span-2">
-                     <label className="block text-sm font-medium mb-1.5">Official Name</label>
+                   <label className="mb-1.5 block text-sm font-semibold text-surface-700 dark:text-surface-300">Official Name</label>
                      <input type="text" value={name} onChange={e => setName(e.target.value)} className="input-field w-full" />
                    </div>
                  )}
@@ -298,12 +372,12 @@ export default function Profile() {
                    </div>
                  )}
                  <div className="md:col-span-2">
-                   <label className="block text-sm font-medium mb-1.5">Bio</label>
+                  <label className="mb-1.5 block text-sm font-semibold text-surface-700 dark:text-surface-300">Bio</label>
                    <textarea rows={2} maxLength={500} value={bio} onChange={e => setBio(e.target.value)} className="input-field w-full resize-none" placeholder="Short academic bio (moderated for safety)" />
                  </div>
                  {isFaculty && (
                    <div className="md:col-span-2">
-                      <label className="block text-sm font-medium mb-1.5">Office Hours (e.g. Mon 10:00 - 12:00)</label>
+                      <label className="mb-1.5 block text-sm font-semibold text-surface-700 dark:text-surface-300">Office Hours (e.g. Mon 10:00 - 12:00)</label>
                       <input
                         type="text"
                         value={officeHourInput}
@@ -372,11 +446,11 @@ export default function Profile() {
           )}
 
           {!isAdminUI && (
-            <section className="space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#111118] sm:p-8">
-                <h2 className="text-lg font-extrabold text-slate-900 dark:text-white mb-2 flex items-center gap-2"><ShieldCheck className="w-5 h-5 text-eucalyptus-600" /> Privacy &amp; Research Consent</h2>
+            <section className="glass-card space-y-4 rounded-3xl border border-eucalyptus-400/25 p-5 shadow-sm dark:border-eucalyptus-400/15 sm:p-8">
+                <h2 className="mb-3 flex items-center gap-2 font-display text-lg font-bold text-surface-900 dark:text-white"><ShieldCheck className="h-5 w-5 text-eucalyptus-700 dark:text-eucalyptus-300" /> Privacy &amp; Research Consent</h2>
 
                 {!isFaculty && (
-                  <label className="flex items-center gap-4 p-4 rounded-xl border border-surface-200 dark:border-surface-800 cursor-pointer hover:bg-surface-50 dark:hover:bg-surface-900 transition-colors">
+                  <label className="flex cursor-pointer items-center gap-4 rounded-2xl border border-eucalyptus-400/25 p-4 transition-colors hover:border-eucalyptus-500/50 hover:bg-eucalyptus-50/50 dark:border-eucalyptus-400/15 dark:hover:bg-eucalyptus-500/10">
                     <input
                       type="checkbox"
                       checked={consentMoodTracking}
@@ -390,7 +464,7 @@ export default function Profile() {
                   </label>
                 )}
 
-                <label className="flex items-center gap-4 p-4 rounded-xl border border-surface-200 dark:border-surface-800 cursor-pointer hover:bg-surface-50 dark:hover:bg-surface-900 transition-colors">
+                <label className="flex cursor-pointer items-center gap-4 rounded-2xl border border-eucalyptus-400/25 p-4 transition-colors hover:border-eucalyptus-500/50 hover:bg-eucalyptus-50/50 dark:border-eucalyptus-400/15 dark:hover:bg-eucalyptus-500/10">
                  <input
                     type="checkbox"
                     checked={consentMoodData}
@@ -403,12 +477,12 @@ export default function Profile() {
                  </div>
                 </label>
 
-                <label className="flex items-center gap-4 p-4 rounded-xl border border-surface-200 dark:border-surface-800 cursor-pointer hover:bg-surface-50 dark:hover:bg-surface-900 transition-colors">
+                <label className="flex cursor-pointer items-center gap-4 rounded-2xl border border-eucalyptus-400/25 p-4 transition-colors hover:border-eucalyptus-500/50 hover:bg-eucalyptus-50/50 dark:border-eucalyptus-400/15 dark:hover:bg-eucalyptus-500/10">
                   <input
                     type="checkbox"
                     checked={consentAnalytics}
                     onChange={e => setConsentAnalytics(e.target.checked)}
-                    className="w-5 h-5 text-pink-500 rounded focus:ring-pink-500"
+                    className="h-5 w-5 rounded text-eucalyptus-600 focus:ring-eucalyptus-500"
                   />
                   <div>
                     <p className="text-sm font-bold text-surface-900 dark:text-white">AI Safety &amp; Analytics</p>
@@ -430,15 +504,15 @@ export default function Profile() {
           )}
 
           {!isAdminUI && (
-            <button type="submit" disabled={saving} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#697C70] to-[#2D3536] py-3.5 font-extrabold text-sm text-[#F2EFE2] shadow-lg transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60">
+            <button type="submit" disabled={saving} className="btn-primary flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-60">
               <Save className="w-4 h-4" /> {saving ? 'Saving profile…' : 'Save All Preferences'}
             </button>
           )}
         </motion.form>
 
           {!isAdminUI && (
-            <motion.section {...fadeUp(0.3)} className="mt-12 p-6 sm:p-7 rounded-2xl border border-soot-500/30 bg-soot-500/5 dark:bg-soot-500/[0.03]">
-              <h2 className="text-base font-extrabold text-soot-600 mb-2 flex items-center gap-2"><Trash2 className="w-4 h-4" /> Danger Zone — Terminate Account</h2>
+            <motion.section {...fadeUp(0.3)} className="mt-12 rounded-2xl border border-soot-400/30 bg-soot-100/40 p-5 dark:border-soot-700/50 dark:bg-soot-500/[0.03] sm:p-7">
+              <h2 className="mb-3 flex items-center gap-2 font-display text-base font-bold text-soot-800 dark:text-soot-200"><Trash2 className="h-4 w-4" /> Danger Zone — Terminate Account</h2>
               {profile?.deletion_scheduled_at ? (
                 <div className="glass-card p-4 rounded-xl border border-soot-500/30 mb-4 flex flex-col sm:flex-row items-center justify-between gap-4">
                   <div>

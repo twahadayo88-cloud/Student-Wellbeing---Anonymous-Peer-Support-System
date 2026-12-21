@@ -3,10 +3,12 @@ const router = express.Router();
 const safetyController = require('./safety.controller');
 const { protect, restrictTo } = require('../../middleware/auth.middleware');
 const { ROLES } = require('../../utils/constants');
+const attachDepartmentScope = require('../../middleware/department-scope.middleware');
 
-// All safety routes require admin or super_admin
+// Department Admin moderation operations are constrained to their assigned department.
 router.use(protect);
-router.use(restrictTo(ROLES.ADMIN, ROLES.SUPER_ADMIN));
+router.use(restrictTo(ROLES.ADMIN, ROLES.DEPARTMENT_ADMIN, ROLES.SUPER_ADMIN));
+router.use(attachDepartmentScope);
 
 // Moderation Queue
 router.get('/moderation/queue', safetyController.getModerationQueue);
@@ -18,6 +20,5 @@ router.post('/moderation/:id/escalate', safetyController.escalateContent);
 // Safety & Escalations
 router.get('/escalations', safetyController.getEscalationHistory);
 router.get('/low-scores', safetyController.getLowScoreUsers);
-router.post('/identity-reveal/:userId', safetyController.revealIdentity);
 
 module.exports = router;

@@ -4,24 +4,15 @@ const crypto = require('crypto');
 const { query, pool } = require('../../config/db.config');
 const env = require('../../config/env.config');
 const { ROLES } = require('../../utils/constants');
+const AppError = require('../../utils/AppError');
+const { isAllowedUniversityEmail } = require('./auth.validation');
 
 async function findUserByEmail(email) {
   const [rows] = await query('SELECT * FROM users WHERE email = ?', [email]);
   return rows[0] || null;
 }
 
-function determineRoleFromEmail(email) {
-  const sanitized = email.toLowerCase();
-  
-  // Guard clause: Prevent public escalation to super_admin or admin
-  if (sanitized.includes('super_admin') || sanitized.includes('root') || sanitized.includes('sysadmin') || sanitized.includes('admin') || sanitized.includes('hod_') || sanitized.includes('dept_head_')) {
-    return ROLES.STUDENT; 
-  }
-
-  if (sanitized.includes('faculty') || sanitized.includes('staff')) {
-    return ROLES.FACULTY;
-  }
-  
+function getPublicSignupRole() {
   return ROLES.STUDENT;
 }
 
@@ -36,9 +27,20 @@ function generateAdvancedAnonymousId() {
 }
 
 async function registerUser(email, password) {
+  const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  if (env.allowedEmailDomains.length === 0) {
+    throw new AppError(
+      'Registration is unavailable because no university email domain is configured.',
+      503,
+      { code: 'REGISTRATION_DOMAIN_UNCONFIGURED' }
+    );
+  }
+  if (!isAllowedUniversityEmail(normalizedEmail)) {
+    throw AppError.forbidden('Registration is restricted to the configured university email domains.');
+  }
+
   const passwordHash = await bcrypt.hash(password, 12);
-  const normalizedEmail = email.toLowerCase();
-  const role = determineRoleFromEmail(normalizedEmail);
+  const role = getPublicSignupRole();
 
   const connection = await pool.getConnection();
   try {
@@ -125,13 +127,30 @@ async function incrementFailedAttempts(userId) {
   return false;
 }
 
+async function recordFailedLogin(email, userId, ipAddress, reason) {
+  const hashIdentifier = (kind, value) => {
+    if (typeof value !== 'string' || value.trim() === '') return null;
+    return crypto
+      .createHmac('sha256', env.securityEventHmacKey)
+      .update(`${kind}:${value.trim().toLowerCase()}`)
+      .digest('hex');
+  };
+  const details = {
+    account_key_hash: hashIdentifier('account', email),
+    source_key_hash: hashIdentifier('source', ipAddress),
+    reason,
+  };
+  await query(
+    'INSERT INTO audit_logs (user_id, action, target_type, target_id, severity, details) VALUES (?, ?, ?, NULL, ?, ?)',
+    [userId || null, 'FAILED_LOGIN_ATTEMPT', 'security', 'LOW', JSON.stringify(details)]
+  );
+}
+
 async function resetFailedAttempts(userId) {
   await query(
     'UPDATE users SET failed_attempts = 0, is_locked = false, lock_until = NULL WHERE id = ?',
     [userId]
   );
-  // Remove user from blacklist so their new tokens aren't immediately rejected
-  await query('DELETE FROM blacklisted_tokens WHERE user_id = ?', [userId]);
 }
 
 async function updateLastLogin(userId) {
@@ -143,7 +162,6 @@ async function unlockAccount(userId) {
     'UPDATE users SET failed_attempts = 0, is_locked = false, lock_until = NULL WHERE id = ?',
     [userId]
   );
-  await query('DELETE FROM blacklisted_tokens WHERE user_id = ?', [userId]);
 }
 
 function generateAccessToken(payload) {
@@ -198,16 +216,59 @@ async function resetUserPassword(userId, newPassword) {
     'UPDATE users SET password_hash = ?, otp_code = NULL, otp_expires_at = NULL, otp_failed_attempts = 0, failed_attempts = 0, is_locked = false, lock_until = NULL WHERE id = ?',
     [passwordHash, userId]
   );
-  await query('DELETE FROM blacklisted_tokens WHERE user_id = ?', [userId]);
 }
 
 async function blacklistToken(token) {
   await query('INSERT INTO blacklisted_tokens (token) VALUES (?)', [token]);
 }
 
-async function blacklistUser(userId) {
-  // Invalidate all tokens for this user by adding their ID to the blacklist
-  await query('INSERT INTO blacklisted_tokens (user_id) VALUES (?)', [userId]);
+async function suspendAndRevokeSessions(userId, hours, reason) {
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [users] = await connection.execute(
+      'SELECT role FROM users WHERE id = ? FOR UPDATE',
+      [userId]
+    );
+    const user = users[0];
+    if (!user) {
+      throw AppError.notFound('User not found while invalidating sessions');
+    }
+    if (user.role === ROLES.SUPER_ADMIN) {
+      throw AppError.forbidden('Safety moderation cannot invalidate a Super Admin session');
+    }
+
+    const lockUntil = new Date(Date.now() + hours * 60 * 60 * 1000);
+    await connection.execute(
+      'UPDATE users SET is_locked = 1, lock_until = ?, session_version = COALESCE(session_version, 0) + 1 WHERE id = ?',
+      [lockUntil, userId]
+    );
+    await connection.execute(
+      'INSERT INTO audit_logs (user_id, action, target_type, target_id, severity, details) VALUES (NULL, ?, ?, ?, ?, ?)',
+      [
+        'AUTOMATIC_SESSION_INVALIDATION',
+        'user',
+        String(userId),
+        'HIGH',
+        JSON.stringify({
+          trigger: 'safety_moderation_suspension',
+          automatic: true,
+          reason,
+          suspension_hours: hours,
+        }),
+      ]
+    );
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+async function suspendUserAndInvalidateSessions(userId, hours, reason) {
+  return suspendAndRevokeSessions(userId, hours, reason);
 }
 
 async function isTokenBlacklisted(token) {
@@ -224,8 +285,10 @@ async function isUserBlacklisted(userId) {
 module.exports = {
   findUserByEmail,
   registerUser,
+  getPublicSignupRole,
   verifyPassword,
   incrementFailedAttempts,
+  recordFailedLogin,
   resetFailedAttempts,
   unlockAccount,
   generateAccessToken,
@@ -233,7 +296,7 @@ module.exports = {
   verifyOTP,
   resetUserPassword,
   blacklistToken,
-  blacklistUser,
+  suspendUserAndInvalidateSessions,
   isTokenBlacklisted,
   isUserBlacklisted,
   updateLastLogin,

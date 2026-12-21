@@ -47,11 +47,15 @@ function initSocket(httpServer) {
       }
 
       const [[account]] = await query(
-        'SELECT is_locked, lock_until, is_deleted FROM users WHERE id = ?',
+        'SELECT role, is_locked, lock_until, is_deleted, session_version, deletion_scheduled_at FROM users WHERE id = ?',
         [decoded.user_id]
       );
-      if (!account || account.is_deleted) {
+      if (!account || account.is_deleted || account.deletion_scheduled_at) {
         next(new Error('Authentication error: Account inactive'));
+        return;
+      }
+      if (Number(decoded.session_version || 0) !== Number(account.session_version || 0)) {
+        next(new Error('Authentication error: Session has been invalidated'));
         return;
       }
       if (account.is_locked && (!account.lock_until || new Date(account.lock_until) > new Date())) {
@@ -60,7 +64,7 @@ function initSocket(httpServer) {
       }
 
       socket.userId = decoded.user_id;
-      socket.role = decoded.role; // Track Role
+      socket.role = account.role;
 
       const anonymousId = await communicationService.getAnonymousIdByUserId(decoded.user_id);
       if (!anonymousId) {
@@ -100,6 +104,9 @@ function initSocket(httpServer) {
           socket.department = profile.department;
           const deptRoom = `dept_${profile.department.toLowerCase()}`;
           socket.join(deptRoom);
+          if (socket.role === ROLES.DEPARTMENT_ADMIN) {
+            socket.join(getAdminDepartmentRoom(profile.department));
+          }
           logger.info(`User joined department room: ${deptRoom}`, { anonymousId: socket.anonymousId });
         }
       } catch (err) {
@@ -187,9 +194,20 @@ function initSocket(httpServer) {
     // admin:init — send dashboard data to administrator
     socket.on('admin:init', async () => {
       try {
-        if (socket.role !== ROLES.ADMIN && socket.role !== ROLES.SUPER_ADMIN) return;
+        if (![ROLES.ADMIN, ROLES.SUPER_ADMIN, ROLES.DEPARTMENT_ADMIN].includes(socket.role)) return;
+        let department = null;
+        if (socket.role === ROLES.DEPARTMENT_ADMIN) {
+          const [[profile]] = await query('SELECT department FROM profiles WHERE user_id = ?', [socket.userId]);
+          department = typeof profile?.department === 'string' ? profile.department.trim() : '';
+          if (!department) {
+            socket.emit('admin:error', { message: 'A department assignment is required.' });
+            return;
+          }
+          socket.department = department;
+          socket.join(getAdminDepartmentRoom(department));
+        }
 
-        const stats = await adminService.getPlatformStats();
+        const stats = await adminService.getPlatformStats(department || null);
 
         socket.emit('admin:stats', stats);
       } catch (err) {
@@ -463,9 +481,40 @@ function getIO() {
   return io;
 }
 
+function getAdminDepartmentRoom(department) {
+  return `admin_dept_${String(department).trim().toLowerCase()}`;
+}
+
+function emitAdminEvent(event, payload, department = null) {
+  if (!io) return;
+  io.to('admin_room').emit(event, payload);
+  if (typeof department === 'string' && department.trim()) {
+    io.to(getAdminDepartmentRoom(department)).emit(event, payload);
+  }
+}
+
+function disconnectUserSockets(userId) {
+  if (!io) return 0;
+  let disconnected = 0;
+  for (const socket of io.sockets.sockets.values()) {
+    if (Number(socket.userId) === Number(userId)) {
+      socket.disconnect(true);
+      disconnected += 1;
+    }
+  }
+  return disconnected;
+}
+
 /** Allow other modules to resolve a socket id from an anonymous_id */
 function getUserSockets() {
   return userSockets;
 }
 
-module.exports = { initSocket, getIO, getUserSockets };
+module.exports = {
+  initSocket,
+  getIO,
+  getUserSockets,
+  getAdminDepartmentRoom,
+  emitAdminEvent,
+  disconnectUserSockets,
+};

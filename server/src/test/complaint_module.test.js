@@ -16,16 +16,18 @@ const state = {
     { id: 20, email: 'fac1@uni.edu', role: 'faculty', is_deleted: 0, is_locked: 0, deletion_scheduled_at: null },
     { id: 21, email: 'fac2@uni.edu', role: 'faculty', is_deleted: 0, is_locked: 0, deletion_scheduled_at: null },
     { id: 22, email: 'fac_locked@uni.edu', role: 'faculty', is_deleted: 0, is_locked: 1, deletion_scheduled_at: null },
+    { id: 19, email: 'fac_other_dept@uni.edu', role: 'faculty', is_deleted: 0, is_locked: 0, deletion_scheduled_at: null },
     { id: 30, email: 'admin1@uni.edu', role: 'admin', is_deleted: 0, is_locked: 0, deletion_scheduled_at: null },
     { id: 31, email: 'admin2@uni.edu', role: 'super_admin', is_deleted: 0, is_locked: 0, deletion_scheduled_at: null },
   ],
   profiles: [
-    { user_id: 10, anonymous_id: 'CalmOwl#1001' },
-    { user_id: 11, anonymous_id: 'BrightFox#1002' },
-    { user_id: 20, anonymous_id: 'FacultyA#2001' },
-    { user_id: 21, anonymous_id: 'FacultyB#2002' },
+    { user_id: 10, anonymous_id: 'CalmOwl#1001', department: 'Computer Science' },
+    { user_id: 11, anonymous_id: 'BrightFox#1002', department: 'Computer Science' },
+    { user_id: 20, anonymous_id: 'FacultyA#2001', department: 'Computer Science' },
+    { user_id: 21, anonymous_id: 'FacultyB#2002', department: 'Computer Science' },
     { user_id: 30, anonymous_id: 'AdminA#3001' },
     { user_id: 31, anonymous_id: 'SuperB#3002' },
+    { user_id: 19, anonymous_id: 'FacultyC#2003', department: 'Electrical Engineering' },
   ],
   reports: [],
   moderationQueue: [],
@@ -56,10 +58,17 @@ function handleSql(sql, params = []) {
     return [match ? [{ user_id: match.user_id }] : []];
   }
 
-  if (normalized.startsWith('SELECT anonymous_id FROM profiles WHERE user_id = ?')) {
+  if (normalized.startsWith('SELECT anonymous_id FROM profiles WHERE user_id = ?')
+      || normalized.startsWith('SELECT anonymous_id, department FROM profiles WHERE user_id = ?')) {
     const [userId] = params;
     const match = state.profiles.find(p => p.user_id === userId);
-    return [match ? [{ anonymous_id: match.anonymous_id }] : []];
+    return [match ? [{ anonymous_id: match.anonymous_id, department: match.department }] : []];
+  }
+
+  if (normalized.startsWith('SELECT department FROM profiles WHERE user_id = ?')) {
+    const [userId] = params;
+    const match = state.profiles.find(p => p.user_id === userId);
+    return [match ? [{ department: match.department }] : []];
   }
 
   if (normalized.startsWith('SELECT role FROM users WHERE id = ?')) {
@@ -68,10 +77,13 @@ function handleSql(sql, params = []) {
     return [match ? [{ role: match.role }] : []];
   }
 
-  if (normalized.startsWith('SELECT id FROM users WHERE role = \'faculty\'')) {
+  if (normalized.startsWith('SELECT u.id, p.department FROM users u')) {
     const active = state.users
       .filter(u => u.role === 'faculty' && !u.is_deleted && !u.is_locked && !u.deletion_scheduled_at)
-      .map(u => ({ id: u.id }));
+      .map(u => ({
+        id: u.id,
+        department: state.profiles.find(p => p.user_id === u.id)?.department || null,
+      }));
     return [active];
   }
 
@@ -313,6 +325,8 @@ dbConfig.pool.getConnection = async () => ({
 
 const complaintService = require('../modules/complaint/complaint.service');
 const complaintRoutes = require('../modules/complaint/complaint.routes');
+const complaintController = require('../modules/complaint/complaint.controller');
+const safetyRoutes = require('../modules/safety/safety.routes');
 const contentSafety = require('../services/contentSafety.service');
 
 test('Module 4: complaint categories match fixed set', () => {
@@ -358,10 +372,11 @@ test('Module 4: auto-assigns to single active faculty, prioritizes high-severity
   );
   assert.equal(id2, 2);
 
-  // Verify faculty 22 (locked) never received anything, and faculty 20/21 only see their own
+  // Verify same-department routing keeps complaints away from the least-ID faculty in another department.
   const fac20Queue = await complaintService.getComplaintsForFaculty(20);
   const fac21Queue = await complaintService.getComplaintsForFaculty(21);
   const fac22Queue = await complaintService.getComplaintsForFaculty(22);
+  const fac19Queue = await complaintService.getComplaintsForFaculty(19);
 
   assert.equal(fac20Queue.length, 1);
   assert.equal(fac20Queue[0].id, id1);
@@ -369,6 +384,8 @@ test('Module 4: auto-assigns to single active faculty, prioritizes high-severity
   assert.equal(fac21Queue[0].id, id2);
   assert.equal(fac21Queue[0].priority, 'high');
   assert.equal(fac21Queue[0].level, 1);
+  assert.equal(fac19Queue.length, 0);
+  assert.equal(fac22Queue.length, 0);
   assert.equal(state.moderationQueue.length, 1);
   assert.equal(state.moderationQueue[0].content_type, 'complaint');
   assert.equal(state.moderationQueue[0].content_id, id2);
@@ -448,7 +465,7 @@ test('Module 4: faculty isolation, escalation to Level 2, resolution, permanent 
   assert.ok(allHistory.length >= 8);
 });
 
-test('Module 4: route role guards enforce strict student/faculty/admin separation', () => {
+test('Module 4: route role guards enforce strict student/faculty/admin separation', async () => {
   const routeLayers = complaintRoutes.stack.filter(layer => layer.route);
   const routeMap = new Map(
     routeLayers.map(layer => {
@@ -468,6 +485,54 @@ test('Module 4: route role guards enforce strict student/faculty/admin separatio
   assert.ok(routeMap.has('GET /:id/audit'));
   assert.ok(routeMap.has('POST /:id/reveal-request'));
   assert.ok(routeMap.has('POST /reveal-approve/:recordId'));
+
+  const routeFor = path => routeLayers.find(layer => layer.route.path === path).route;
+  const roleGuardAllows = (route, role) => new Promise(resolve => {
+    route.stack[0].handle({ user: { role } }, {}, error => resolve(error || null));
+  });
+  for (const role of ['student', 'faculty', 'department_admin']) {
+    assert.equal((await roleGuardAllows(routeFor('/:id/reveal-request'), role)).statusCode, 403);
+    assert.equal((await roleGuardAllows(routeFor('/reveal-approve/:recordId'), role)).statusCode, 403);
+  }
+  for (const role of ['admin', 'super_admin']) {
+    assert.equal(await roleGuardAllows(routeFor('/:id/reveal-request'), role), null);
+    assert.equal(await roleGuardAllows(routeFor('/reveal-approve/:recordId'), role), null);
+  }
+
+  assert.equal(
+    safetyRoutes.stack.some(layer => layer.route?.path === '/identity-reveal/:userId'),
+    false
+  );
+  assert.equal(require('../modules/safety/safety.controller').revealIdentity, undefined);
+});
+
+test('Module 4: identity reveal requires justification and an eligible escalated complaint', async () => {
+  await assert.rejects(
+    complaintService.requestIdentityReveal(2, 30, undefined),
+    /Justification must be between 20 and 1000 characters/
+  );
+  await assert.rejects(
+    complaintService.requestIdentityReveal(2, 30, 'too short'),
+    /Justification must be between 20 and 1000 characters/
+  );
+  const missingBodyError = await new Promise(resolve => {
+    complaintController.requestReveal({
+      params: { id: '2' },
+      user: { user_id: 30, role: 'admin' },
+    }, {
+      status() { return this; },
+      json() { return this; },
+    }, resolve);
+  });
+  assert.equal(missingBodyError.statusCode, 400);
+  await assert.rejects(
+    complaintService.requestIdentityReveal(
+      1,
+      30,
+      'A sufficiently detailed reason for this reveal request.'
+    ),
+    /available only for escalated complaints/
+  );
 });
 
 test('Module 4: complaint & communication controllers wire abuse detection, faculty assignment, and audit trail', async () => {

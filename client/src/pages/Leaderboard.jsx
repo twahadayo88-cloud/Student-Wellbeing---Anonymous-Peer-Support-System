@@ -13,6 +13,8 @@ const Leaderboard = () => {
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
   const [leaderboard, setLeaderboard] = useState([]);
+  const [selectedMonth, setSelectedMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [displayedMonth, setDisplayedMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedDept, setSelectedDept] = useState('All');
@@ -26,8 +28,11 @@ const Leaderboard = () => {
       try {
         setLoading(true);
         setError('');
-        const response = await api.get('/trust/leaderboard');
-        if (!cancelled) setLeaderboard(response.data.data || []);
+        const response = await api.get('/trust/leaderboard', { params: { month: selectedMonth } });
+        if (!cancelled) {
+          setLeaderboard(response.data.data || []);
+          setDisplayedMonth(response.data.period || selectedMonth);
+        }
       } catch (error) {
         console.error('Failed to fetch leaderboard:', error);
         if (!cancelled) {
@@ -40,7 +45,7 @@ const Leaderboard = () => {
     };
     fetchLeaderboard();
     return () => { cancelled = true; };
-  }, []);
+  }, [selectedMonth]);
 
   const filteredLeaderboard = leaderboard.filter(item =>
     (selectedDept === 'All' || item.department === selectedDept) &&
@@ -72,8 +77,7 @@ const Leaderboard = () => {
               title={
                 <span className="flex items-center gap-3">
                   <div
-                    className="w-10 h-10 rounded-xl flex items-center justify-center text-white shadow-md shadow-pink-500/20 shrink-0"
-                    style={{ background: 'linear-gradient(135deg, #6c7a89, #596674, #414c57)' }}
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-eucalyptus-400/30 bg-eucalyptus-700 text-white shadow-md shadow-eucalyptus-700/20"
                   >
                     <Trophy size={22} />
                   </div>
@@ -81,9 +85,18 @@ const Leaderboard = () => {
                 </span>
               }
               subtitle="Trust-Based Secure Dashboard"
-              myId={user?.anonymous_id}
               actions={
                 <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-500">
+                    Period
+                    <input
+                      type="month"
+                      value={selectedMonth}
+                      onChange={(e) => setSelectedMonth(e.target.value)}
+                      className="input-field py-2 text-xs"
+                      aria-label="Leaderboard month"
+                    />
+                  </label>
                   <div className="relative">
                     <Filter className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
                     <select
@@ -162,7 +175,7 @@ const Leaderboard = () => {
             )}
 
             {/* Full List Table */}
-            <div className="bg-white dark:bg-[#111118] border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xl w-full">
+            <div className="glass-card w-full overflow-hidden rounded-2xl border border-eucalyptus-400/25 shadow-xl dark:border-eucalyptus-400/15">
               <div className="overflow-x-auto w-full">
               {/* Table Header */}
               <div className="grid min-w-[640px] grid-cols-12 gap-2 px-3 py-3 border-b border-slate-200/80 dark:border-white/5 text-slate-400 text-xs font-bold uppercase tracking-wider bg-slate-100/50 dark:bg-white/[0.02]">
@@ -194,8 +207,10 @@ const Leaderboard = () => {
                 ) : filteredLeaderboard.length === 0 ? (
                   <div className="py-20 text-center">
                     <Trophy className="w-12 h-12 text-pink-500/30 mx-auto mb-3" />
-                    <p className="text-slate-600 dark:text-slate-300 text-sm font-semibold">{error || 'No rankings available yet.'}</p>
-                    {!error && <p className="text-slate-400 text-xs mt-1">Be the first to help a peer and earn your badge!</p>}
+                    <p className="text-slate-600 dark:text-slate-300 text-sm font-semibold">
+                      {error || `No rankings available for ${displayedMonth}.`}
+                    </p>
+                    {!error && <p className="text-slate-400 text-xs mt-1">Rankings are shown only for the selected month.</p>}
                   </div>
                 ) : (
                   filteredLeaderboard.map((item, index) => (
@@ -247,7 +262,7 @@ const Leaderboard = () => {
             {!loading && filteredLeaderboard.length > 0 && (
               <p className="text-center text-xs text-slate-400 mt-6 flex items-center justify-center gap-1.5 font-medium">
                 <Hash size={13} className="text-pink-500" />
-                Rankings reset monthly. All identities remain strictly anonymous.
+                {`Rankings for ${displayedMonth}. All identities remain strictly anonymous.`}
               </p>
             )}
     </AppShell>

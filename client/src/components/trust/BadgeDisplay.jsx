@@ -1,5 +1,5 @@
 import React from 'react';
-import { Award, Shield, Star, Zap, Trophy, Crown, Medal } from 'lucide-react';
+import { Star, Trophy, Crown, Medal } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 
 const BADGE_CONFIG = {
@@ -75,13 +75,13 @@ const BadgeDisplay = ({ tier = 'bronze', showLabel = true, size = 'md' }) => {
       )}
 
       {/* Tooltip */}
-      <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block w-48 bg-[#111118]/95 dark:bg-[#111118]/95 border border-white/10 text-slate-200 text-xs p-2.5 rounded-xl shadow-2xl backdrop-blur-md z-50 pointer-events-none">
-        <p className="font-bold mb-0.5 text-white flex items-center gap-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-pink-500"></span>
+      <div className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 hidden w-48 -translate-x-1/2 rounded-xl border border-surface-200 bg-[#FAF8F2]/98 p-2.5 text-xs text-surface-700 shadow-2xl backdrop-blur-md group-hover:block dark:border-surface-700 dark:bg-surface-900/98 dark:text-surface-200">
+        <p className="mb-0.5 flex items-center gap-1 font-bold text-surface-900 dark:text-white">
+          <span className="h-1.5 w-1.5 rounded-full bg-eucalyptus-600 dark:bg-eucalyptus-300"></span>
           {config.label}
         </p>
-        <p className="text-slate-400 text-xs leading-relaxed">{config.description}</p>
-        <div className="absolute top-full left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-[#111118]"></div>
+        <p className="text-xs leading-relaxed text-surface-600 dark:text-surface-400">{config.description}</p>
+        <div className="absolute left-1/2 top-full h-0 w-0 -translate-x-1/2 border-l-4 border-r-4 border-t-4 border-transparent border-t-[#FAF8F2] dark:border-t-[#2D3536]"></div>
       </div>
     </motion.div>
   );

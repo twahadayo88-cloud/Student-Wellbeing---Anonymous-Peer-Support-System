@@ -30,8 +30,8 @@ const { validateProfileUpdate, validateConsentUpdate } = require('./profile.vali
  * @returns {object} Sanitized profile for API response
  */
 function sanitizeProfile(profile) {
-  const isFacultyOrAdmin = ['faculty', 'admin', 'super_admin'].includes(profile.role);
-  const onboardingRequired = Boolean(profile.is_first_login) || !Boolean(profile.onboarding_complete);
+  const isFacultyOrAdmin = ['faculty', 'admin', 'department_admin', 'super_admin'].includes(profile.role);
+  const onboardingRequired = Boolean(profile.is_first_login) || !profile.onboarding_complete;
 
   if (isFacultyOrAdmin) {
     // FACULTY / ADMIN RESPONSE CONTRACT
@@ -92,11 +92,6 @@ const getProfile = asyncHandler(async (req, res) => {
   });
 
   const publicData = sanitizeProfile(profile);
-  delete publicData.consent_mood_tracking;
-  delete publicData.consent_data_collection;
-  delete publicData.consent_ai_analysis;
-  delete publicData.deletion_scheduled_at;
-  delete publicData.onboarding_required;
 
   res.status(HTTP_STATUS.OK).json({
     success: true,
@@ -111,6 +106,10 @@ const getPublicProfile = asyncHandler(async (req, res) => {
   const profile = await profileService.getProfileByAnonymousId(anonymous_id);
 
   if (!profile) {
+    throw AppError.notFound('Profile not found');
+  }
+  if (req.user.role === 'department_admin' &&
+      String(profile.department || '').trim().toLowerCase() !== req.departmentScope.toLowerCase()) {
     throw AppError.notFound('Profile not found');
   }
 
@@ -202,6 +201,9 @@ const updateConsent = asyncHandler(async (req, res) => {
 });
 
 const completeOnboarding = asyncHandler(async (req, res) => {
+  if (req.user.role === 'department_admin') {
+    throw AppError.forbidden('Department Admin department assignments can only be changed by a Super Admin');
+  }
   const userId = req.user.user_id;
   const { department, semester, subjects } = req.body;
   if (!department || typeof department !== 'string' || !department.trim()) {

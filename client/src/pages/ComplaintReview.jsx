@@ -202,15 +202,15 @@ export default function ComplaintReview() {
   return (
     <>
       {isFaculty ? <Sidebar /> : <Navbar />}
-      <main className={`min-h-screen bg-[#F2EFE2] dark:bg-[#1D2324] px-4 pb-12 sm:px-6 lg:px-8 transition-colors ${isFaculty ? 'ml-14 pt-16 sm:ml-60' : 'pt-24'}`}>
+      <main className={`min-h-screen bg-canvas px-4 pb-12 transition-colors sm:px-6 lg:px-8 ${isFaculty ? 'ml-14 pt-16 sm:ml-60' : 'pt-24'}`}>
         <div className="mx-auto max-w-6xl space-y-7">
-          <motion.header {...revealMotion} className="flex flex-wrap items-center justify-between gap-4">
+          <motion.header {...revealMotion} className="glass-card flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-eucalyptus-400/25 p-5 shadow-sm dark:border-eucalyptus-400/15 sm:p-6">
             <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-pink-500/10 border border-pink-500/20 text-pink-600 dark:text-pink-400 text-xs font-bold uppercase tracking-wider mb-2">
+              <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-eucalyptus-400/30 bg-eucalyptus-100/80 px-3 py-1 text-xs font-bold uppercase tracking-wider text-eucalyptus-800 dark:border-eucalyptus-400/20 dark:bg-eucalyptus-500/10 dark:text-eucalyptus-200">
                 <History className="w-3.5 h-3.5" />
                 {isFaculty ? 'Faculty Portal · Level 1 Review' : 'Higher Authority · Level 2 Review'}
               </div>
-              <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white">
+              <h1 className="font-display text-3xl font-bold tracking-tight text-surface-900 dark:text-white">
                 {title.replace('Complaints', '')} <span className="brand-text">Complaints</span>
               </h1>
               <p className="mt-1 text-sm text-slate-600 dark:text-surface-400">
@@ -270,14 +270,16 @@ export default function ComplaintReview() {
           )}
 
           {loading ? (
-            <div className="glass-card p-12 text-center text-slate-500 dark:text-surface-400">
-              <div className="w-8 h-8 rounded-full border-2 border-pink-500 border-t-transparent animate-spin mx-auto mb-3" />
-              Loading review queue...
+            <div className="glass-card flex min-h-52 items-center justify-center rounded-2xl border border-eucalyptus-400/25 p-10 text-center dark:border-eucalyptus-400/15">
+              <div>
+                <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-eucalyptus-600 border-t-transparent dark:border-eucalyptus-300" />
+                <p className="mt-3 text-sm font-semibold text-surface-500 dark:text-surface-400">Loading review queue...</p>
+              </div>
             </div>
           ) : complaints.length === 0 ? (
-            <div className="glass-card p-12 text-center text-slate-500 dark:text-surface-400 bg-white dark:bg-[#111118] border border-slate-200 dark:border-slate-800 rounded-2xl">
-              <ShieldCheck className="w-10 h-10 text-eucalyptus-600 mx-auto mb-3 opacity-80" />
-              <p className="font-semibold text-slate-800 dark:text-white">
+            <div className="glass-card rounded-2xl border border-eucalyptus-400/25 p-10 text-center text-surface-500 shadow-sm dark:border-eucalyptus-400/15 dark:text-surface-400">
+              <ShieldCheck className="mx-auto mb-3 h-10 w-10 text-eucalyptus-600 opacity-80 dark:text-eucalyptus-300" />
+              <p className="font-semibold text-surface-800 dark:text-white">
                 {isFaculty ? 'No complaints currently assigned to you.' : 'No escalated complaints in the Level 2 queue.'}
               </p>
               <p className="text-xs mt-1">
@@ -293,7 +295,7 @@ export default function ComplaintReview() {
                 key={item.id}
                 {...revealMotion}
                 transition={{ duration: shouldReduceMotion ? 0 : 0.2, delay: shouldReduceMotion ? 0 : Math.min(index * 0.025, 0.1) }}
-                className="glass-card space-y-4 rounded-2xl border border-slate-200 border-l-4 border-l-pink-500 bg-white p-5 transition-colors hover:border-pink-500/40 dark:border-white/10 dark:border-l-pink-500 dark:bg-[#111118] sm:p-6"
+                className="glass-card space-y-4 rounded-2xl border border-surface-200/80 border-l-4 border-l-mist-500 p-5 shadow-sm transition-colors hover:border-eucalyptus-400/50 dark:border-surface-700 dark:border-l-mist-400 sm:p-6"
               >
                   <header className="flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -306,7 +308,7 @@ export default function ComplaintReview() {
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       {item.priority === 'high' && (
-                        <span className="rounded-full bg-soot-600/10 border border-soot-500/20 px-2.5 py-1 text-xs font-bold text-soot-600 dark:text-soot-400">
+                        <span className="rounded-full border border-soot-400/30 bg-soot-100 px-2.5 py-1 text-xs font-bold text-soot-800 dark:border-soot-700/50 dark:bg-soot-500/10 dark:text-soot-200">
                           High Priority
                         </span>
                       )}
@@ -339,7 +341,7 @@ export default function ComplaintReview() {
                         ? 'Review note (10+ characters required for Reject or Escalate; optional for Resolve)'
                         : 'Resolution or rejection note (at least 10 characters required)'
                     }
-                    className="w-full rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-[#09090e] p-3 text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-pink-500 leading-relaxed"
+                    className="input-field resize-y leading-relaxed"
                   />
 
                   <div className="flex flex-wrap gap-2 pt-1">

@@ -2,6 +2,7 @@ const { query } = require('../../config/db.config');
 const AppError = require('../../utils/AppError');
 const contentSafety = require('../../services/contentSafety.service');
 const moodService = require('../mood/mood.service');
+const safetyService = require('../safety/safety.service');
 
 async function scanMetadata(title, description) {
   return contentSafety.analyzeContent(`${title}\n${description}`, { useAi: true });
@@ -177,6 +178,12 @@ async function reviewResource(resourceId, facultyId, status, note, relevanceScor
   if (status === 'rejected' && reviewNote.length < 5) {
     throw AppError.badRequest('A rejection reason of at least 5 characters is required.');
   }
+  const [[resource]] = await query(
+    "SELECT uploader_id, moderation_reason FROM resources WHERE id = ? AND status IN ('pending', 'flagged')",
+    [resourceId]
+  );
+  if (!resource) throw AppError.notFound('Pending resource not found.');
+
   const [result] = await query(
     `UPDATE resources
      SET status = ?, reviewed_by = ?, reviewed_at = NOW(), review_note = ?,
@@ -187,6 +194,10 @@ async function reviewResource(resourceId, facultyId, status, note, relevanceScor
     [status, facultyId, reviewNote || null, relevanceScore, qualityScore, status, status, resourceId]
   );
   if (!result.affectedRows) throw AppError.notFound('Pending resource not found.');
+  if (status === 'rejected') {
+    const severity = /^(LOW|MEDIUM|HIGH):/i.exec(resource.moderation_reason || '')?.[1]?.toUpperCase() || 'MEDIUM';
+    await safetyService.addViolationRecord(resource.uploader_id, 'resource_violation', severity, resourceId);
+  }
 }
 
 async function addReview(resourceId, userId, rating, review) {

@@ -3,6 +3,7 @@ const { HTTP_STATUS } = require('../../utils/constants');
 const AppError = require('../../utils/AppError');
 const contentSafety = require('../../services/contentSafety.service');
 const asyncHandler = require('../../utils/asyncHandler');
+const { parseDateRange } = require('../../utils/dateRange');
 
 /**
  * AdminController — handles HTTP requests for admin operations.
@@ -10,7 +11,7 @@ const asyncHandler = require('../../utils/asyncHandler');
 class AdminController {
   getUsers = async (req, res, next) => {
     try {
-      const users = await adminService.getAllUsers();
+      const users = await adminService.getAllUsers(req.departmentScope);
       res.status(HTTP_STATUS.OK).json({
         success: true,
         data: users
@@ -22,7 +23,7 @@ class AdminController {
 
   getViolations = async (req, res, next) => {
     try {
-      const violations = await adminService.getViolations();
+      const violations = await adminService.getViolations(req.departmentScope);
       res.status(HTTP_STATUS.OK).json({
         success: true,
         data: violations
@@ -34,7 +35,7 @@ class AdminController {
 
   getAuditLogs = async (req, res, next) => {
     try {
-      const logs = await adminService.getAuditLogs();
+      const logs = await adminService.getAuditLogs(req.departmentScope);
       res.status(HTTP_STATUS.OK).json({
         success: true,
         data: logs
@@ -46,7 +47,10 @@ class AdminController {
 
   getStats = async (req, res, next) => {
     try {
-      const stats = await adminService.getPlatformStats();
+      const stats = await adminService.getPlatformStats(
+        req.departmentScope,
+        parseDateRange(req.query)
+      );
       res.status(HTTP_STATUS.OK).json({
         success: true,
         data: stats
@@ -59,7 +63,7 @@ class AdminController {
   updateRole = async (req, res, next) => {
     try {
       const { id } = req.params;
-      const { role } = req.body;
+      const { role, department } = req.body;
       const userId = Number(id);
 
       if (!Number.isSafeInteger(userId) || userId < 1) {
@@ -69,7 +73,7 @@ class AdminController {
         throw AppError.badRequest('Role is required.');
       }
 
-      await adminService.updateUserRole(userId, role, req.user.user_id, req.user.role);
+      await adminService.updateUserRole(userId, role, req.user.user_id, req.user.role, department);
       
       res.status(HTTP_STATUS.OK).json({
         success: true,
@@ -84,6 +88,7 @@ class AdminController {
     try {
       const { id } = req.params;
       const authService = require('../auth/auth.service');
+      await adminService.assertUserInDepartment(Number(id), req.departmentScope);
       await authService.unlockAccount(id);
       
       res.status(HTTP_STATUS.OK).json({
@@ -95,13 +100,13 @@ class AdminController {
     }
   };
 
-  getRepeatOffenders = asyncHandler(async (_req, res) => {
-    const data = await adminService.getRepeatOffenders();
+  getRepeatOffenders = asyncHandler(async (req, res) => {
+    const data = await adminService.getRepeatOffenders(req.departmentScope);
     res.status(HTTP_STATUS.OK).json({ success: true, data });
   });
 
-  getSecuritySignals = asyncHandler(async (_req, res) => {
-    const data = await adminService.getSecuritySignals();
+  getSecuritySignals = asyncHandler(async (req, res) => {
+    const data = await adminService.getSecuritySignals(req.departmentScope);
     res.status(HTTP_STATUS.OK).json({ success: true, data });
   });
 
@@ -119,7 +124,12 @@ class AdminController {
   });
 
   getPendingAppeals = asyncHandler(async (req, res) => {
-    const data = await adminService.getPendingNoticeAppeals(req.query.status);
+    const data = await adminService.getPendingNoticeAppeals(req.query.status, req.departmentScope);
+    res.status(HTTP_STATUS.OK).json({ success: true, data });
+  });
+
+  getPendingAcademicAppeals = asyncHandler(async (req, res) => {
+    const data = await adminService.getPendingAcademicAppeals(req.departmentScope);
     res.status(HTTP_STATUS.OK).json({ success: true, data });
   });
 
@@ -129,13 +139,46 @@ class AdminController {
     const { decision } = req.body;
     const note = typeof req.body.note === 'string' ? req.body.note.trim() : '';
     if (note.length > 1000) throw AppError.badRequest('Review note must be 1000 characters or fewer.');
-    await adminService.reviewNoticeAppeal(appealId, req.user.user_id, decision, note);
+    await adminService.reviewNoticeAppeal(appealId, req.user.user_id, decision, note, req.departmentScope);
     res.status(HTTP_STATUS.OK).json({ success: true, message: `Appeal ${decision === 'publish' ? 'approved' : 'rejected'}.` });
+  });
+
+  reviewAcademicAppeal = asyncHandler(async (req, res) => {
+    const appealId = Number(req.params.id);
+    if (!Number.isSafeInteger(appealId) || appealId < 1) throw AppError.badRequest('Invalid appeal ID.');
+    const decision = typeof req.body.decision === 'string' ? req.body.decision.toLowerCase() : '';
+    const note = typeof req.body.note === 'string' ? req.body.note.trim() : '';
+    if (!['approved', 'rejected'].includes(decision)) {
+      throw AppError.badRequest('Decision must be approved or rejected.');
+    }
+    if (decision === 'rejected' && note.length < 10) {
+      throw AppError.badRequest('A rejection reason of at least 10 characters is required.');
+    }
+    if (note.length > 1000) throw AppError.badRequest('Review note must be 1000 characters or fewer.');
+    await adminService.reviewAcademicAppeal(
+      appealId, req.user.user_id, decision, note, req.departmentScope
+    );
+    res.status(HTTP_STATUS.OK).json({ success: true, message: `Academic appeal ${decision}.` });
   });
 
   getModerationRules = asyncHandler(async (_req, res) => {
     const data = await adminService.getModerationRules();
     res.status(HTTP_STATUS.OK).json({ success: true, data });
+  });
+
+  getModerationSettings = asyncHandler(async (_req, res) => {
+    const data = await adminService.getModerationSettings();
+    res.status(HTTP_STATUS.OK).json({ success: true, data });
+  });
+
+  updateModerationThreshold = asyncHandler(async (req, res) => {
+    const threshold = Number(req.body.ai_abuse_threshold);
+    if (!Number.isFinite(threshold) || threshold < 0.5 || threshold > 0.99) {
+      throw AppError.badRequest('AI abuse threshold must be between 0.50 and 0.99.');
+    }
+    await adminService.updateModerationThreshold(threshold, req.user.user_id);
+    contentSafety.invalidateModerationRulesCache();
+    res.status(HTTP_STATUS.OK).json({ success: true, data: { ai_abuse_threshold: threshold } });
   });
 
   createModerationRule = asyncHandler(async (req, res) => {
@@ -209,7 +252,9 @@ class AdminController {
     if (justification.length < 10 || justification.length > 1000) {
       throw AppError.badRequest('Justification must be between 10 and 1000 characters.');
     }
-    const result = await adminService.overrideBehaviorScore(userId, score, justification, req.user.user_id);
+    const result = await adminService.overrideBehaviorScore(
+      userId, score, justification, req.user.user_id, req.departmentScope
+    );
     res.status(HTTP_STATUS.OK).json({ success: true, data: result, message: 'Behavior score updated.' });
   });
 }

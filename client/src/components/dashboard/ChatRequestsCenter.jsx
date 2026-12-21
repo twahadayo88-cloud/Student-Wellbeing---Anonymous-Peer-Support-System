@@ -11,7 +11,7 @@ const avatarUrl = (seed) =>
 const statusClass = {
   pending: 'border-mist-500/30 bg-mist-500/10 text-mist-700 dark:text-mist-300',
   accepted: 'border-eucalyptus-500/30 bg-eucalyptus-500/10 text-eucalyptus-700 dark:text-eucalyptus-300',
-  expired: 'border-slate-400/30 bg-slate-400/10 text-slate-500 dark:text-slate-300',
+  expired: 'border-surface-400/30 bg-surface-400/10 text-surface-600 dark:text-surface-300',
   declined: 'border-soot-500/30 bg-soot-500/10 text-soot-700 dark:text-soot-300',
 };
 
@@ -51,10 +51,10 @@ export default function ChatRequestsCenter({ requests, onRespond, respondingRequ
         animate={{ opacity: 1, y: 0 }}
         exit={shouldReduceMotion ? undefined : { opacity: 0, y: -6 }}
         transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.2 }}
-        className="glass-card p-5 sm:p-6"
+        className="glass-card rounded-2xl border border-surface-200/80 p-4 shadow-sm dark:border-surface-700 sm:p-5"
       >
-        <div className="flex items-start gap-4">
-          <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full bg-gradient-to-br from-primary-200 to-primary-600 ring-2 ring-white dark:ring-slate-800">
+        <div className="flex min-w-0 items-start gap-3 sm:gap-4">
+          <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full border border-eucalyptus-400/30 bg-eucalyptus-100 ring-2 ring-white dark:border-eucalyptus-400/20 dark:bg-surface-800 dark:ring-surface-900">
             <img
               src={avatarUrl(peerId)}
               alt={`${peerId || 'Peer'} avatar`}
@@ -64,14 +64,14 @@ export default function ChatRequestsCenter({ requests, onRespond, respondingRequ
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="truncate font-mono text-sm font-bold text-slate-900 dark:text-white">
+              <h3 className="truncate font-mono text-sm font-bold text-surface-900 dark:text-white" title={peerId || 'Anonymous peer'}>
                 {peerId || 'Anonymous peer'}
               </h3>
               <span className={`rounded-full border px-2.5 py-1 text-xs font-bold uppercase tracking-wider ${statusClass[requestStatus] || statusClass.expired}`}>
                 {requestStatus || 'Unknown'}
               </span>
             </div>
-            <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-surface-500 dark:text-surface-400">
               <Clock3 size={12} />
               {request.created_at && (
                 <time dateTime={request.created_at}>{new Date(request.created_at).toLocaleDateString()}</time>
@@ -88,9 +88,9 @@ export default function ChatRequestsCenter({ requests, onRespond, respondingRequ
           </div>
         </div>
 
-        <div className="mt-4 rounded-xl border border-slate-200/70 bg-slate-50/80 p-4 dark:border-white/5 dark:bg-white/[0.03]">
-          <p className="mb-1 text-xs font-bold uppercase tracking-widest text-slate-400">About this request</p>
-          <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+        <div className="mt-4 rounded-xl border border-surface-200/80 bg-surface-50/70 p-4 dark:border-surface-700 dark:bg-surface-800/40">
+          <p className="mb-1 text-xs font-bold uppercase tracking-widest text-surface-500 dark:text-surface-400">Subject context</p>
+          <p className="break-words text-sm leading-relaxed text-surface-700 dark:text-surface-300">
             {request.subject_context || 'No subject details provided.'}
           </p>
         </div>
@@ -135,18 +135,18 @@ export default function ChatRequestsCenter({ requests, onRespond, respondingRequ
     <section aria-labelledby="chat-requests-heading">
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-primary-600 dark:text-primary-300">Your connections</p>
-          <h2 id="chat-requests-heading" className="text-2xl font-black text-slate-900 dark:text-white sm:text-3xl">
+          <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-eucalyptus-700 dark:text-eucalyptus-300">Your connections</p>
+          <h2 id="chat-requests-heading" className="font-display text-2xl font-bold tracking-tight text-surface-900 dark:text-white sm:text-3xl">
             Chat Requests
           </h2>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-sm text-surface-600 dark:text-surface-400">
             Decide who can start a private peer conversation with you.
           </p>
         </div>
       </div>
 
       <div
-        className="mb-5 grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-slate-100/80 p-1.5 dark:border-white/10 dark:bg-white/[0.03]"
+        className="glass-card mb-5 grid grid-cols-2 gap-2 rounded-2xl border border-surface-200/80 p-1.5 shadow-sm dark:border-surface-700"
         role="group"
         aria-label="Chat request direction"
       >
@@ -161,8 +161,8 @@ export default function ChatRequestsCenter({ requests, onRespond, respondingRequ
           }}
           className={`relative flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-bold transition-colors ${
             isIncoming
-              ? 'text-slate-900 dark:text-white'
-              : 'text-slate-600 hover:bg-white/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white'
+              ? 'text-surface-900 dark:text-white'
+              : 'text-surface-600 hover:bg-eucalyptus-50 hover:text-surface-900 dark:text-surface-400 dark:hover:bg-surface-800 dark:hover:text-white'
           }`}
         >
           {isIncoming && (
@@ -170,12 +170,12 @@ export default function ChatRequestsCenter({ requests, onRespond, respondingRequ
               layoutId="chat-request-direction-indicator"
               aria-hidden="true"
               transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18, ease: 'easeOut' }}
-              className="absolute inset-0 rounded-xl bg-white shadow-sm dark:bg-slate-800"
+              className="absolute inset-0 rounded-xl border border-eucalyptus-400/25 bg-eucalyptus-50 shadow-sm dark:border-eucalyptus-400/15 dark:bg-surface-800"
             />
           )}
           <Inbox size={16} className="relative z-10" />
           <span className="relative z-10">Received</span>
-          <span className={`relative z-10 rounded-full px-2 py-0.5 text-xs ${isIncoming ? 'bg-primary-100 text-primary-800 dark:bg-primary-500/15 dark:text-primary-200' : 'bg-slate-200 text-slate-700 dark:bg-white/10 dark:text-slate-300'}`}>
+          <span className={`relative z-10 rounded-full px-2 py-0.5 text-xs ${isIncoming ? 'bg-eucalyptus-100 text-eucalyptus-800 dark:bg-eucalyptus-500/15 dark:text-eucalyptus-200' : 'bg-surface-200 text-surface-700 dark:bg-surface-700 dark:text-surface-200'}`}>
             {pendingIncomingCount}
           </span>
           {pendingIncomingCount > 0 && (
@@ -193,8 +193,8 @@ export default function ChatRequestsCenter({ requests, onRespond, respondingRequ
           }}
           className={`relative flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-bold transition-colors ${
             !isIncoming
-              ? 'text-slate-900 dark:text-white'
-              : 'text-slate-600 hover:bg-white/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white'
+              ? 'text-surface-900 dark:text-white'
+              : 'text-surface-600 hover:bg-eucalyptus-50 hover:text-surface-900 dark:text-surface-400 dark:hover:bg-surface-800 dark:hover:text-white'
           }`}
         >
           {!isIncoming && (
@@ -202,19 +202,19 @@ export default function ChatRequestsCenter({ requests, onRespond, respondingRequ
               layoutId="chat-request-direction-indicator"
               aria-hidden="true"
               transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18, ease: 'easeOut' }}
-              className="absolute inset-0 rounded-xl bg-white shadow-sm dark:bg-slate-800"
+              className="absolute inset-0 rounded-xl border border-eucalyptus-400/25 bg-eucalyptus-50 shadow-sm dark:border-eucalyptus-400/15 dark:bg-surface-800"
             />
           )}
           <Send size={16} className="relative z-10" />
           <span className="relative z-10">Sent</span>
-          <span className={`relative z-10 rounded-full px-2 py-0.5 text-xs ${!isIncoming ? 'bg-primary-100 text-primary-800 dark:bg-primary-500/15 dark:text-primary-200' : 'bg-slate-200 text-slate-700 dark:bg-white/10 dark:text-slate-300'}`}>
+          <span className={`relative z-10 rounded-full px-2 py-0.5 text-xs ${!isIncoming ? 'bg-eucalyptus-100 text-eucalyptus-800 dark:bg-eucalyptus-500/15 dark:text-eucalyptus-200' : 'bg-surface-200 text-surface-700 dark:bg-surface-700 dark:text-surface-200'}`}>
             {pendingSentCount}
           </span>
         </button>
       </div>
 
       <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+        <p className="text-sm font-semibold text-surface-700 dark:text-surface-300">
           {isIncoming ? 'Requests you received' : 'Requests you sent'}
         </p>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filter chat requests by status">
@@ -226,8 +226,8 @@ export default function ChatRequestsCenter({ requests, onRespond, respondingRequ
               onClick={() => setActiveFilter(filter)}
               className={`relative overflow-hidden rounded-full border px-4 py-2 text-xs font-bold transition-colors ${
                 activeFilter === filter
-                  ? 'border-primary-700 text-white shadow-sm shadow-primary-700/20'
-                  : 'border-slate-200 text-slate-600 hover:border-primary-300 dark:border-white/10 dark:text-slate-300 dark:hover:border-primary-500/50'
+                  ? 'border-eucalyptus-700 text-white shadow-sm shadow-eucalyptus-700/20'
+                  : 'border-surface-200 text-surface-600 hover:border-eucalyptus-400 dark:border-surface-700 dark:text-surface-300 dark:hover:border-eucalyptus-400'
               }`}
             >
               {activeFilter === filter && (
@@ -235,7 +235,7 @@ export default function ChatRequestsCenter({ requests, onRespond, respondingRequ
                   layoutId="chat-request-filter-indicator"
                   aria-hidden="true"
                   transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.16, ease: 'easeOut' }}
-                  className="absolute inset-0 rounded-full bg-gradient-to-r from-primary-500 to-primary-700"
+                  className="absolute inset-0 rounded-full bg-gradient-to-r from-eucalyptus-600 to-soot-700"
                 />
               )}
               <span className="relative z-10">{filter}</span>
@@ -256,17 +256,17 @@ export default function ChatRequestsCenter({ requests, onRespond, respondingRequ
           animate={{ opacity: 1, y: 0 }}
           exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
           transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.16 }}
-          className="glass-card flex flex-col items-center rounded-2xl px-6 py-12 text-center sm:py-16"
+          className="glass-card flex flex-col items-center rounded-2xl border border-surface-200/80 px-6 py-12 text-center shadow-sm dark:border-surface-700 sm:py-16"
         >
-          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-500/10 text-primary-600 dark:text-primary-300">
+          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-eucalyptus-400/30 bg-eucalyptus-100 text-eucalyptus-700 dark:border-eucalyptus-400/20 dark:bg-eucalyptus-500/10 dark:text-eucalyptus-200">
             {isIncoming ? <Inbox size={26} /> : <Send size={26} />}
           </div>
-          <h3 className="font-bold text-slate-900 dark:text-white">
+          <h3 className="font-display font-bold text-surface-900 dark:text-white">
             {requests[activeDirection].length === 0
               ? isIncoming ? 'No requests received yet' : 'You have not sent any requests yet'
               : `No ${activeFilter.toLowerCase()} ${isIncoming ? 'received' : 'sent'} requests`}
           </h3>
-          <p className="mt-1 max-w-sm text-sm text-slate-500 dark:text-slate-400">
+          <p className="mt-1 max-w-sm text-sm text-surface-600 dark:text-surface-400">
             {requests[activeDirection].length === 0
               ? isIncoming
                 ? 'When another student sends you a chat request, it will appear here.'

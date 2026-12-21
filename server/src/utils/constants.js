@@ -12,6 +12,7 @@ const ROLES = Object.freeze({
   STUDENT: 'student',
   FACULTY: 'faculty',
   ADMIN: 'admin',
+  DEPARTMENT_ADMIN: 'department_admin',
   SUPER_ADMIN: 'super_admin',
 });
 
@@ -28,6 +29,7 @@ const ROLE_HIERARCHY = Object.freeze({
   [ROLES.STUDENT]: 0,
   [ROLES.FACULTY]: 1,
   [ROLES.ADMIN]: 2,
+  [ROLES.DEPARTMENT_ADMIN]: 2,
   [ROLES.SUPER_ADMIN]: 3,
 });
 

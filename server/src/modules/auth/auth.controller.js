@@ -13,7 +13,13 @@ const asyncHandler = require('../../utils/asyncHandler');
 const { HTTP_STATUS, AUDIT_ACTIONS } = require('../../utils/constants');
 const AppError = require('../../utils/AppError');
 const logger = require('../../utils/logger');
-const { validateRegister, validateLogin } = require('./auth.validation');
+const {
+  validateRegister,
+  validateLogin,
+  validateForgotPassword,
+  validateVerifyOTP,
+  validateResetPassword,
+} = require('./auth.validation');
 const authService = require('./auth.service');
 const profileService = require('../profile/profile.service');
 const { sendOTPEmail } = require('../../utils/email');
@@ -26,15 +32,6 @@ const register = asyncHandler(async (req, res) => {
   }
 
   const { email, password } = req.body;
-  const env = require('../../config/env.config');
-  const allowedDomain = env.allowedEmailDomain;
-  if (allowedDomain) {
-    const cleanAllowed = allowedDomain.startsWith('@') ? allowedDomain.toLowerCase() : '@' + allowedDomain.toLowerCase();
-    if (!email.toLowerCase().endsWith(cleanAllowed)) {
-      throw AppError.badRequest(`Registration is restricted to ${allowedDomain} email addresses`);
-    }
-  }
-
   const existingUser = await authService.findUserByEmail(email.toLowerCase());
   if (existingUser) {
     throw AppError.conflict('Email already registered');
@@ -71,9 +68,9 @@ const login = asyncHandler(async (req, res) => {
 
   const user = await authService.findUserByEmail(sanitizedEmail);
   if (!user) {
+    await authService.recordFailedLogin(sanitizedEmail, null, req.ip, 'unknown_account');
     logger.audit(AUDIT_ACTIONS.USER_LOGIN_FAILED, {
       reason: 'user not found',
-      ip: req.ip,
       // NOTE: email intentionally NOT logged
     });
     // Generic error to avoid data enumeration attacks (OWASP)
@@ -84,10 +81,10 @@ const login = asyncHandler(async (req, res) => {
   if (user.is_locked) {
     const now = new Date();
     if (user.lock_until && new Date(user.lock_until) > now) {
+      await authService.recordFailedLogin(sanitizedEmail, user.id, req.ip, 'account_locked');
       logger.audit(AUDIT_ACTIONS.USER_LOGIN_FAILED, {
         userId: user.id,
         reason: 'account locked',
-        ip: req.ip,
       });
       throw AppError.unauthorized('Account is locked due to too many failed attempts. Please try again later.');
     } else {
@@ -98,6 +95,7 @@ const login = asyncHandler(async (req, res) => {
 
   // Check if account is pending GDPR deletion
   if (user.deletion_scheduled_at) {
+    await authService.recordFailedLogin(sanitizedEmail, user.id, req.ip, 'deletion_scheduled');
     throw AppError.unauthorized('This account is scheduled for deletion and cannot be accessed.');
   }
 
@@ -105,10 +103,10 @@ const login = asyncHandler(async (req, res) => {
 
   if (!isPasswordValid) {
     const isNowLocked = await authService.incrementFailedAttempts(user.id);
+    await authService.recordFailedLogin(sanitizedEmail, user.id, req.ip, 'invalid_password');
     logger.audit(AUDIT_ACTIONS.USER_LOGIN_FAILED, {
       userId: user.id,
       reason: 'invalid password',
-      ip: req.ip,
     });
 
     if (isNowLocked) {
@@ -135,6 +133,7 @@ const login = asyncHandler(async (req, res) => {
   const token = authService.generateAccessToken({
     user_id: user.id,
     role: user.role,
+    session_version: Number(user.session_version || 0),
   });
 
   logger.audit(AUDIT_ACTIONS.USER_LOGIN, {
@@ -177,7 +176,7 @@ const logout = asyncHandler(async (req, res) => {
 });
 
 const forgotPassword = asyncHandler(async (req, res) => {
-  const { isValid, errors } = authValidation.validateForgotPassword(req.body);
+  const { isValid, errors } = validateForgotPassword(req.body);
   if (!isValid) {
     throw AppError.badRequest(errors[0]);
   }
@@ -207,7 +206,7 @@ const forgotPassword = asyncHandler(async (req, res) => {
 });
 
 const verifyOTP = asyncHandler(async (req, res) => {
-  const { isValid, errors } = authValidation.validateVerifyOTP(req.body);
+  const { isValid, errors } = validateVerifyOTP(req.body);
   if (!isValid) {
     throw AppError.badRequest(errors[0]);
   }
@@ -236,7 +235,7 @@ const verifyOTP = asyncHandler(async (req, res) => {
 });
 
 const resetPassword = asyncHandler(async (req, res) => {
-  const { isValid, errors } = authValidation.validateResetPassword(req.body);
+  const { isValid, errors } = validateResetPassword(req.body);
   if (!isValid) {
     throw AppError.badRequest(errors[0]);
   }

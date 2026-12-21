@@ -74,7 +74,9 @@ export default function NotificationBell({ align = 'right' }) {
           if (!open) loadNotifications();
         }}
         aria-label="Notifications"
-        className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:border-primary-300 hover:text-primary-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:border-primary-500/40 dark:hover:text-white"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-[#4F6056]/70 bg-[#2D3536] text-[#B3C9D6] transition-all hover:border-[#98AA9D]/60 hover:bg-[#4F6056] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#98AA9D]"
       >
         <Bell size={16} />
         {unreadCount > 0 && (
@@ -87,44 +89,46 @@ export default function NotificationBell({ align = 'right' }) {
       <AnimatePresence initial={false}>
       {open && (
         <motion.div
+          role="menu"
           initial={shouldReduceMotion ? false : { opacity: 0, y: -4 }}
           animate={{ opacity: 1, y: 0 }}
           exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
           transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.16, ease: 'easeOut' }}
-          className={`absolute ${align === 'left' ? 'left-0' : 'right-0'} z-50 mt-2 w-80 max-w-[90vw] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-[#111118]`}
+          className={`absolute ${align === 'left' ? 'left-0' : 'right-0'} z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-surface-200 bg-[#FAF8F2]/98 shadow-2xl shadow-surface-900/20 backdrop-blur-xl dark:border-surface-700 dark:bg-surface-900/98`}
         >
-          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-white/10">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+          <div className="flex items-center justify-between border-b border-surface-200 px-4 py-3 dark:border-surface-700">
+            <span className="text-xs font-bold uppercase tracking-wider text-surface-700 dark:text-surface-200">
               Notifications {unreadCount > 0 ? `(${unreadCount})` : ''}
             </span>
             {unreadCount > 0 && (
               <button
                 type="button"
                 onClick={markAllRead}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-primary-600 hover:underline dark:text-primary-300"
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-eucalyptus-700 hover:bg-eucalyptus-100 dark:text-mist-300 dark:hover:bg-surface-800"
               >
                 <CheckCheck size={13} /> Mark all read
               </button>
             )}
           </div>
-          <div className="max-h-80 divide-y divide-slate-100 overflow-y-auto dark:divide-white/5">
+          <div className="max-h-80 divide-y divide-surface-200 overflow-y-auto dark:divide-surface-700">
             {items.length === 0 ? (
-              <p className="p-6 text-center text-xs text-slate-400">No notifications yet.</p>
+              <p className="p-6 text-center text-xs text-surface-500 dark:text-surface-400">No notifications yet.</p>
             ) : (
               items.map((item) => (
               <motion.button
                   key={item.id}
                   type="button"
+                  role="menuitem"
                 initial={shouldReduceMotion ? false : { opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.14 }}
                   onClick={() => !item.is_read && markRead(item.id)}
-                  className={`block w-full px-4 py-3 text-left transition-colors hover:bg-slate-50 dark:hover:bg-white/[0.04] ${
-                    item.is_read ? 'opacity-60' : 'bg-primary-50/40 dark:bg-primary-500/[0.06]'
+                  className={`block w-full px-4 py-3 text-left transition-colors hover:bg-eucalyptus-50/70 dark:hover:bg-surface-800/60 ${
+                    item.is_read ? 'opacity-60' : 'bg-eucalyptus-50/70 dark:bg-eucalyptus-500/[0.08]'
                   }`}
                 >
-                  <p className="text-xs font-medium text-slate-800 dark:text-slate-200">{item.message}</p>
-                  <p className="mt-1 text-[11px] font-mono text-slate-400">
+                  <p className="text-xs font-medium leading-relaxed text-surface-800 dark:text-surface-200">{item.message}</p>
+                  <p className="mt-1 font-mono text-[11px] text-surface-500 dark:text-surface-400">
                     {new Date(item.created_at).toLocaleString()}
                   </p>
                 </motion.button>

@@ -8,6 +8,7 @@ export const ROLES = Object.freeze({
   STUDENT: 'student',
   FACULTY: 'faculty',
   ADMIN: 'admin',
+  DEPARTMENT_ADMIN: 'department_admin',
   SUPER_ADMIN: 'super_admin',
 });
 

@@ -6,8 +6,11 @@ const AI_MODEL_TIMEOUT_MS = 3000;
 let aiServiceHealthy = true;
 let aiServiceRetryAt = 0;
 const AI_SERVICE_RETRY_MS = 60000;
+const DEFAULT_AI_ABUSE_THRESHOLD = 0.7;
 let moderationRulesCache = [];
 let moderationRulesLoadedAt = 0;
+let aiAbuseThresholdCache = DEFAULT_AI_ABUSE_THRESHOLD;
+let aiAbuseThresholdLoadedAt = 0;
 const MODERATION_RULES_CACHE_MS = 15000;
 
 const abusiveKeywords = [
@@ -75,23 +78,46 @@ async function getCustomModerationRules() {
   return moderationRulesCache;
 }
 
+async function getAiAbuseThreshold() {
+  if (Date.now() - aiAbuseThresholdLoadedAt < MODERATION_RULES_CACHE_MS) {
+    return aiAbuseThresholdCache;
+  }
+  try {
+    const [rows] = await query(
+      "SELECT setting_value FROM moderation_settings WHERE setting_key = 'ai_abuse_threshold'"
+    );
+    const threshold = Number(rows[0]?.setting_value ?? DEFAULT_AI_ABUSE_THRESHOLD);
+    if (!Number.isFinite(threshold) || threshold < 0.5 || threshold > 0.99) {
+      throw new Error('Stored AI abuse threshold is outside the supported range.');
+    }
+    aiAbuseThresholdCache = threshold;
+    aiAbuseThresholdLoadedAt = Date.now();
+  } catch (err) {
+    logger.error('AI abuse threshold unavailable; using built-in default', { error: err.message });
+    aiAbuseThresholdCache = DEFAULT_AI_ABUSE_THRESHOLD;
+    aiAbuseThresholdLoadedAt = Date.now();
+  }
+  return aiAbuseThresholdCache;
+}
+
 function invalidateModerationRulesCache() {
   moderationRulesLoadedAt = 0;
+  aiAbuseThresholdLoadedAt = 0;
 }
 
 async function queryAiModel(text) {
   // Skip calls while the AI service is known to be down (retry once per cooldown window).
   if (!aiServiceHealthy && Date.now() < aiServiceRetryAt) return null;
+  let timer;
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), AI_MODEL_TIMEOUT_MS);
+    timer = setTimeout(() => controller.abort(), AI_MODEL_TIMEOUT_MS);
     const res = await fetch(AI_MODEL_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text }),
       signal: controller.signal,
     });
-    clearTimeout(timer);
     if (!res.ok) throw new Error(`AI model responded ${res.status}`);
     const data = await res.json();
     aiServiceHealthy = true;
@@ -101,6 +127,8 @@ async function queryAiModel(text) {
     aiServiceHealthy = false;
     aiServiceRetryAt = Date.now() + AI_SERVICE_RETRY_MS;
     return null;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 
@@ -114,12 +142,20 @@ async function queryAiModel(text) {
 async function analyzeContent(text, options = { useAi: false }) {
   const content = typeof text === 'string' ? text : '';
   if (!content.trim()) {
-    return { isFlagged: false, severity: 'low', matchedTerms: [], sentimentScore: 0 };
+    return {
+      isFlagged: false,
+      severity: 'low',
+      matchedTerms: [],
+      sentimentScore: 0,
+      moderation_source: 'keyword',
+      ai_fallback: false,
+    };
   }
 
   const lowerText = content.toLowerCase();
   const matchedTerms = [];
   const customRules = await getCustomModerationRules();
+  let aiAbuseThreshold = DEFAULT_AI_ABUSE_THRESHOLD;
   let customHighSeverityMatch = false;
   let customMediumSeverityMatch = false;
 
@@ -139,11 +175,15 @@ async function analyzeContent(text, options = { useAi: false }) {
   let isFlagged = matchedTerms.length > 0;
   let severity = 'low';
   let sentimentScore = 0;
+  let aiAvailable = false;
+  let aiFallback = false;
 
   // AI model is only queried if explicitly enabled (e.g. for student chat requests, messages, academic board)
   if (options && options.useAi === true) {
     const aiResult = await queryAiModel(content);
     if (aiResult) {
+      aiAvailable = true;
+      aiAbuseThreshold = await getAiAbuseThreshold();
       // Extract probability score correctly from API
       sentimentScore = typeof aiResult.abusive_probability === 'number'
         ? aiResult.abusive_probability
@@ -153,7 +193,7 @@ async function analyzeContent(text, options = { useAi: false }) {
       const isAiFlagged = aiResult.is_flagged === true ||
         aiResult.is_abusive === true ||
         aiResult.category === 0 ||
-        sentimentScore >= (aiResult.threshold || 0.7);
+        sentimentScore >= aiAbuseThreshold;
 
       if (isAiFlagged) {
         isFlagged = true;
@@ -161,6 +201,8 @@ async function analyzeContent(text, options = { useAi: false }) {
           matchedTerms.push('ai_flag_sklearn');
         }
       }
+    } else {
+      aiFallback = true;
     }
   }
 
@@ -173,9 +215,9 @@ async function analyzeContent(text, options = { useAi: false }) {
     severity = 'high';
   } else if (matchedKeywordTerms.length > 0 || customMediumSeverityMatch) {
     severity = 'medium';
-  } else if (sentimentScore >= 0.85) {
+  } else if (matchedTerms.includes('ai_flag_sklearn') && sentimentScore >= 0.85) {
     severity = 'high';
-  } else if (sentimentScore >= 0.70) {
+  } else if (matchedTerms.includes('ai_flag_sklearn')) {
     severity = 'medium';
   }
 
@@ -183,11 +225,19 @@ async function analyzeContent(text, options = { useAi: false }) {
     isFlagged,
     severity,
     matchedTerms,
-    sentimentScore
+    sentimentScore,
+    moderation_source: aiFallback
+      ? 'keyword_fallback'
+      : aiAvailable
+        ? (matchedKeywordTerms.length > 0 ? 'ai_and_keyword' : 'ai')
+        : 'keyword',
+    ai_fallback: aiFallback,
+    ai_fallback_reason: aiFallback ? 'AI moderation service unavailable or retry cooldown active' : null,
   };
 }
 
 module.exports = {
   analyzeContent,
   invalidateModerationRulesCache,
+  getAiAbuseThreshold,
 };

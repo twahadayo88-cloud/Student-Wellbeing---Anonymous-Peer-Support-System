@@ -12,12 +12,16 @@
 
 const { Router } = require('express');
 const { getProfile, getPublicProfile, updateProfile, updateConsent, deleteAccount, completeOnboarding, cancelDeletion } = require('./profile.controller');
-const { protect } = require('../../middleware/auth.middleware');
+const { protect, protectDeletionCancellation } = require('../../middleware/auth.middleware');
+const attachDepartmentScope = require('../../middleware/department-scope.middleware');
 
 const router = Router();
 
+router.put('/cancel-deletion', protectDeletionCancellation, cancelDeletion);
+
 // All profile routes require authentication
 router.use(protect);
+router.use(attachDepartmentScope);
 
 router.get('/me', getProfile);
 router.get('/:anonymous_id', getPublicProfile);
@@ -25,6 +29,5 @@ router.put('/update', updateProfile);
 router.post('/complete-onboarding', completeOnboarding);
 router.patch('/consent', updateConsent);
 router.delete('/delete', deleteAccount);
-router.put('/cancel-deletion', cancelDeletion);
 
 module.exports = router;

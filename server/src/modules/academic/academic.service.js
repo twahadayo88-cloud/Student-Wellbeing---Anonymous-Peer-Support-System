@@ -1,9 +1,10 @@
-const { query } = require('../../config/db.config');
+const { query, pool } = require('../../config/db.config');
 const safetyService = require('../safety/safety.service');
 const communicationService = require('../communication/communication.service');
 const logger = require('../../utils/logger');
 const { getIO } = require('../../config/socket.config');
 const safeParse = require('../../utils/safeParse');
+const AppError = require('../../utils/AppError');
 
 /**
  * Academic Support Board Service
@@ -33,29 +34,6 @@ function _feedbackCap() {
   return Math.max(0, _configuredScore('MATCH_FEEDBACK_MAX', 5));
 }
 
-async function checkDailyLimit(userId) {
-  const today = new Date().toISOString().split('T')[0];
-  const [rows] = await query(
-    'SELECT post_count FROM daily_post_tracker WHERE user_id = ? AND post_date = ?',
-    [userId, today]
-  );
-  
-  const currentCount = rows.length ? rows[0].post_count : 0;
-  if (currentCount >= 5) {
-    throw new Error('Daily posting limit reached. Try again tomorrow.');
-  }
-  return true;
-}
-
-async function incrementDailyLimit(userId) {
-  const today = new Date().toISOString().split('T')[0];
-  await query(`
-    INSERT INTO daily_post_tracker (user_id, post_date, post_count)
-    VALUES (?, ?, 1)
-    ON DUPLICATE KEY UPDATE post_count = post_count + 1
-  `, [userId, today]);
-}
-
 async function moderateAcademicPost(title, description, userId) {
   const combinedText = `${title} ${description}`;
   
@@ -71,24 +49,62 @@ async function moderateAcademicPost(title, description, userId) {
 
 async function createHelpRequest(userId, data) {
   const { subject, urgency, title, description } = data;
-  
-  await checkDailyLimit(userId);
-  
   const mod = await moderateAcademicPost(title, description, userId);
-  
   const anonymousId = await communicationService.getAnonymousIdByUserId(userId);
-  
-  const [res] = await query(`
-    INSERT INTO academic_requests 
-    (user_id, anonymous_id, subject, urgency, title, description, ai_moderation_status, ai_moderation_reason)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `, [userId, anonymousId, subject, urgency, title, description, mod.status, mod.reason || null]);
+  const today = new Date().toISOString().split('T')[0];
+  const connection = await pool.getConnection();
+  let transactionStarted = false;
+  let requestId;
 
-  const requestId = res.insertId;
-  await incrementDailyLimit(userId);
+  try {
+    await connection.beginTransaction();
+    transactionStarted = true;
+
+    await connection.execute(`
+      INSERT INTO daily_post_tracker (user_id, post_date, post_count)
+      VALUES (?, ?, 0)
+      ON DUPLICATE KEY UPDATE post_count = post_count
+    `, [userId, today]);
+    const [trackerRows] = await connection.execute(
+      'SELECT post_count FROM daily_post_tracker WHERE user_id = ? AND post_date = ? FOR UPDATE',
+      [userId, today]
+    );
+    if (!trackerRows.length) {
+      throw new Error('Daily posting quota could not be locked.');
+    }
+    if (Number(trackerRows[0].post_count) >= 5) {
+      throw AppError.tooManyRequests('Daily posting limit reached. Try again tomorrow.');
+    }
+
+    const [res] = await connection.execute(`
+      INSERT INTO academic_requests
+      (user_id, anonymous_id, subject, urgency, title, description, ai_moderation_status, ai_moderation_reason)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `, [userId, anonymousId, subject, urgency, title, description, mod.status, mod.reason || null]);
+    requestId = res.insertId;
+
+    if (mod.status !== 'rejected') {
+      const [quotaUpdate] = await connection.execute(
+        'UPDATE daily_post_tracker SET post_count = post_count + 1 WHERE user_id = ? AND post_date = ? AND post_count < 5',
+        [userId, today]
+      );
+      if (quotaUpdate.affectedRows !== 1) {
+        throw new Error('Daily posting quota changed unexpectedly while locked.');
+      }
+    }
+    await connection.commit();
+    transactionStarted = false;
+  } catch (error) {
+    if (transactionStarted) await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
 
   if (mod.status === 'hold') {
     await safetyService.addToModerationQueue('academic_request', requestId, `${title}: ${description}`, userId, 'MEDIUM', mod.reason);
+  } else if (mod.status === 'rejected') {
+    await safetyService.addViolationRecord(userId, 'academic_request_violation', 'HIGH', requestId);
   }
 
   if (urgency === 'critical' && mod.status === 'clean') {
@@ -109,14 +125,16 @@ async function createHelpRequest(userId, data) {
   return { id: requestId, moderation: mod };
 }
 
-async function getOpenRequests(subject = null, search = null) {
-  await query('UPDATE chat_requests SET status = "expired" WHERE status = "pending" AND expires_at < NOW() AND academic_request_id IS NOT NULL');
-  await query(`
-    UPDATE academic_requests ar
-    JOIN chat_requests cr ON cr.academic_request_id = ar.id
-    SET ar.status = 'open', ar.matched_helper_id = NULL, ar.matched_at = NULL
-    WHERE cr.status = 'expired' AND ar.status = 'matched' AND ar.matched_at IS NULL
-  `);
+async function getOpenRequests(subject = null, search = null, department = null) {
+  if (!department) {
+    await query('UPDATE chat_requests SET status = "expired" WHERE status = "pending" AND expires_at < NOW() AND academic_request_id IS NOT NULL');
+    await query(`
+      UPDATE academic_requests ar
+      JOIN chat_requests cr ON cr.academic_request_id = ar.id
+      SET ar.status = 'open', ar.matched_helper_id = NULL, ar.matched_at = NULL
+      WHERE cr.status = 'expired' AND ar.status = 'matched' AND ar.matched_at IS NULL
+    `);
+  }
 
   let sql = `
     SELECT ar.id, ar.anonymous_id, ar.subject, ar.urgency, ar.title, ar.description,
@@ -126,6 +144,15 @@ async function getOpenRequests(subject = null, search = null) {
     WHERE ar.status = 'open' AND ar.ai_moderation_status = 'clean'
   `;
   const params = [];
+
+  if (department) {
+    sql += ` AND EXISTS (
+      SELECT 1 FROM profiles scoped_requester
+      WHERE scoped_requester.user_id = ar.user_id
+        AND scoped_requester.department = ?
+    )`;
+    params.push(department);
+  }
   
   if (subject) {
     sql += ' AND ar.subject = ?';
@@ -178,7 +205,7 @@ async function getMyRequests(userId) {
   return rows;
 }
 
-async function getRequestById(requestId, viewerId, viewerRole) {
+async function getRequestById(requestId, viewerId, viewerRole, department = null) {
   const [rows] = await query(`
     SELECT ar.id, ar.user_id, ar.matched_helper_id, ar.status, ar.ai_moderation_status,
       ar.anonymous_id, ar.subject, ar.urgency, ar.title, ar.description, ar.created_at,
@@ -188,16 +215,22 @@ async function getRequestById(requestId, viewerId, viewerRole) {
     LEFT JOIN badge_tiers requesterBadge ON requesterBadge.user_id = ar.user_id
     LEFT JOIN profiles helper ON helper.user_id = ar.matched_helper_id
     WHERE ar.id = ?
-  `, [requestId]);
+      ${department ? `AND EXISTS (
+        SELECT 1 FROM profiles scoped_requester
+        WHERE scoped_requester.user_id = ar.user_id
+          AND scoped_requester.department = ?
+      )` : ''}
+  `, department ? [requestId, department] : [requestId]);
   if (!rows.length) return null;
 
   const request = rows[0];
   const isParticipant = Number(request.user_id) === Number(viewerId)
     || Number(request.matched_helper_id) === Number(viewerId);
-  const isPublicOpenRequest = viewerRole === 'student'
+  const isSuperAdmin = viewerRole === 'super_admin';
+  const isPublicOpenRequest = ['student', 'department_admin'].includes(viewerRole)
     && request.status === 'open'
     && request.ai_moderation_status === 'clean';
-  if (!isParticipant && !isPublicOpenRequest) return null;
+  if (!isParticipant && !isPublicOpenRequest && !isSuperAdmin) return null;
 
   delete request.user_id;
   delete request.matched_helper_id;
@@ -729,13 +762,9 @@ async function submitAppeal(requestId, userId, reason) {
     [requestId]
   );
 
-  const io = getIO();
-  if (io) {
-    io.to('admin_room').emit('academic:appeal_submitted', {
-      request_id: requestId,
-      reason: reason
-    });
-  }
+  const [[profile]] = await query('SELECT department FROM profiles WHERE user_id = ?', [userId]);
+  const { emitAdminEvent } = require('../../config/socket.config');
+  emitAdminEvent('academic:appeal_submitted', { request_id: requestId }, profile?.department);
 }
 
 module.exports = {
@@ -751,7 +780,6 @@ module.exports = {
   closeRequest,
   getFacultyTrends,
   submitAppeal,
-  checkDailyLimit,
   getMyRequests,
   getRequestById,
   _offerToNextHelper,

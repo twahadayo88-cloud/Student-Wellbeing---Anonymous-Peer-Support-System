@@ -138,41 +138,49 @@ export default function FacultyDashboard({ user }) {
   ];
 
   return (
-    <div className="space-y-8 pb-12">
+    <div className="space-y-6 pb-12 sm:space-y-8">
       <motion.section
         {...fadeUp(0)}
-        className="relative isolate overflow-hidden rounded-3xl border border-primary-200/80 bg-gradient-to-br from-white via-primary-50/70 to-accent-50/60 p-6 shadow-xl dark:border-white/10 dark:from-primary-950/60 dark:via-[#111827] dark:to-slate-900 dark:shadow-2xl sm:p-8"
+        className="relative isolate overflow-hidden rounded-3xl border border-eucalyptus-400/30 bg-gradient-to-br from-white via-eucalyptus-50/80 to-mist-100/50 p-5 shadow-xl shadow-surface-900/5 dark:border-eucalyptus-400/20 dark:from-surface-900 dark:via-surface-900 dark:to-eucalyptus-950/40 dark:shadow-2xl sm:p-7 lg:p-8"
       >
-        <div className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full bg-primary-500/15 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-32 right-1/3 h-64 w-64 rounded-full bg-primary-700/10 blur-3xl" />
-        <div className="relative z-10 flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
-          <div className="min-w-0 max-w-2xl">
-            <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-primary-500/30 bg-primary-500/10 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-primary-800 dark:text-primary-200">
+        <div className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full bg-eucalyptus-500/10 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-32 right-1/3 h-64 w-64 rounded-full bg-mist-500/10 blur-3xl" />
+        <div className="relative z-10 grid gap-7 lg:grid-cols-[minmax(0,1fr)_15rem] lg:items-center xl:gap-10">
+          <div className="min-w-0 max-w-3xl">
+            <span className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-eucalyptus-400/30 bg-eucalyptus-100/80 px-3 py-1 text-[11px] font-bold tracking-wide text-eucalyptus-800 dark:border-eucalyptus-400/20 dark:bg-eucalyptus-500/10 dark:text-eucalyptus-200">
               <UserCheck className="h-3 w-3" />
               FACULTY WORKSPACE
             </span>
-            <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
+            <h1 className="font-display text-3xl font-bold tracking-tight text-surface-900 dark:text-white sm:text-4xl">
               Welcome, <span className="brand-text">{facultyName}</span>
             </h1>
-            <p className="mt-2 max-w-2xl text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-surface-600 dark:text-surface-300">
               {profile?.designation ? `${profile.designation} · ` : 'Faculty · '}
               {profile?.department ? `${profile.department} Department` : 'University Faculty'}
               {' '}— support your department, review student work, and keep your community informed.
             </p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Link to="/announcements" className="btn-primary inline-flex items-center gap-2 text-xs">
+            {user?.anonymous_id && (
+              <div className="mt-3 inline-flex max-w-full items-center gap-2 rounded-lg border border-eucalyptus-400/25 bg-white/60 px-3 py-1.5 text-xs dark:border-eucalyptus-400/15 dark:bg-surface-800/60">
+                <span className="text-surface-500 dark:text-surface-400">Faculty ID</span>
+                <span className="max-w-48 truncate font-mono font-bold text-eucalyptus-800 dark:text-eucalyptus-200" title={user.anonymous_id}>
+                  {user.anonymous_id}
+                </span>
+              </div>
+            )}
+            <div className="mt-5 flex flex-wrap gap-2.5">
+              <Link to="/announcements" className="btn-primary min-h-11 px-4 py-2.5 text-sm">
                 <Megaphone className="h-3.5 w-3.5" />
                 Post Announcement
               </Link>
-              <Link to="/profile" className="btn-secondary inline-flex items-center gap-2 text-xs">
-                <Clock className="h-3.5 w-3.5 text-primary-600 dark:text-primary-300" />
+              <Link to="/profile" className="btn-secondary min-h-11 px-4 py-2.5 text-sm">
+                <Clock className="h-3.5 w-3.5 text-eucalyptus-700 dark:text-eucalyptus-300" />
                 Office Hours &amp; Profile
               </Link>
               <button
                 type="button"
                 onClick={loadFacultyData}
                 disabled={loading}
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-primary-300 hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:border-primary-400/40 dark:hover:bg-white/10"
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-eucalyptus-400/30 bg-white/70 px-4 py-2.5 text-sm font-semibold text-surface-700 transition hover:border-eucalyptus-500/60 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-eucalyptus-500 disabled:cursor-not-allowed disabled:opacity-60 dark:border-eucalyptus-400/20 dark:bg-surface-800/60 dark:text-surface-200 dark:hover:border-eucalyptus-400 dark:hover:bg-surface-800"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
                 Refresh
@@ -180,41 +188,32 @@ export default function FacultyDashboard({ user }) {
             </div>
           </div>
 
-          <div className="relative mx-auto flex h-40 w-40 shrink-0 items-center justify-center sm:h-48 sm:w-48 lg:mr-8">
-            <div className="absolute inset-0 rounded-full border border-dashed border-primary-400/40" />
-            <div className="absolute inset-5 rounded-full border border-primary-600/30" />
-            <div className="absolute inset-0 rounded-full bg-primary-500/10 blur-2xl" />
-            <div className="relative flex h-20 w-20 items-center justify-center overflow-hidden rounded-3xl border border-white/20 bg-gradient-to-br from-primary-400 via-primary-600 to-primary-800 shadow-xl shadow-primary-700/20 sm:h-24 sm:w-24">
-              <BookOpen className="h-10 w-10 text-white sm:h-12 sm:w-12" strokeWidth={1.5} />
-              <video
-                className="absolute inset-0 h-full w-full object-cover motion-reduce:hidden"
-                autoPlay
-                muted
-                loop
-                playsInline
-                preload="metadata"
-                aria-hidden="true"
-                onError={(event) => {
-                  event.currentTarget.style.display = 'none';
-                }}
-              >
-                <source src="/faculty_dashboard.mp4" type="video/mp4" />
-              </video>
+          <div className="relative mx-auto hidden h-52 w-52 shrink-0 items-center justify-center md:flex">
+            <div className="absolute inset-0 rounded-full border border-dashed border-eucalyptus-400/40" />
+            <div className="absolute inset-5 rounded-full border border-mist-500/30" />
+            <div className="absolute inset-8 rounded-full bg-eucalyptus-500/10 blur-2xl" />
+            <div className="relative flex h-24 w-24 items-center justify-center rounded-3xl border border-eucalyptus-400/30 bg-eucalyptus-100 text-eucalyptus-700 shadow-xl shadow-eucalyptus-700/15 dark:border-eucalyptus-400/20 dark:bg-surface-800 dark:text-eucalyptus-200">
+              <BookOpen className="h-12 w-12" strokeWidth={1.5} />
             </div>
-            <div className="absolute left-0 top-8 flex h-10 w-10 items-center justify-center rounded-2xl border border-primary-400/30 bg-white text-primary-700 shadow-lg dark:bg-slate-900/90 dark:text-primary-300">
+            <div className="absolute left-0 top-8 flex h-10 w-10 items-center justify-center rounded-2xl border border-eucalyptus-400/30 bg-white text-eucalyptus-700 shadow-lg dark:border-eucalyptus-400/20 dark:bg-surface-900 dark:text-eucalyptus-300">
               <Megaphone className="h-5 w-5" />
             </div>
-            <div className="absolute bottom-5 right-0 flex h-10 w-10 items-center justify-center rounded-2xl border border-eucalyptus-400/30 bg-white text-eucalyptus-700 shadow-lg dark:bg-slate-900/90 dark:text-eucalyptus-300">
+            <div className="absolute bottom-5 right-0 flex h-10 w-10 items-center justify-center rounded-2xl border border-mist-400/30 bg-white text-mist-700 shadow-lg dark:border-mist-400/20 dark:bg-surface-900 dark:text-mist-300">
               <ShieldCheck className="h-5 w-5" />
             </div>
           </div>
         </div>
 
-        <div className="relative z-10 mt-6 flex flex-col gap-3 border-t border-slate-200 pt-5 text-xs dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap items-center gap-2">
-            <Clock className="h-4 w-4 text-primary-500 dark:text-primary-300" />
-            <span className="text-slate-600 dark:text-slate-400">Office hours</span>
-            <span className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-800 dark:border-white/10 dark:bg-white/5 dark:text-white">
+        {queueErrors.length > 0 && (
+          <div role="alert" className="relative z-10 mt-5 rounded-xl border border-mist-400/30 bg-mist-100/70 px-4 py-3 text-xs text-mist-800 dark:border-mist-700/40 dark:bg-mist-500/10 dark:text-mist-200">
+            Some dashboard data could not be loaded: {queueErrors.join(', ')}.
+          </div>
+        )}
+        <div className="relative z-10 mt-6 flex flex-col gap-3 border-t border-eucalyptus-400/20 pt-5 text-xs dark:border-eucalyptus-400/15 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex w-full gap-2 overflow-x-auto sm:w-auto" role="tablist" aria-label="Faculty workload queues">
+            <Clock className="h-4 w-4 text-eucalyptus-700 dark:text-eucalyptus-300" />
+            <span className="text-surface-600 dark:text-surface-400">Office hours</span>
+            <span className="rounded-lg border border-eucalyptus-400/25 bg-white/70 px-2.5 py-1 font-medium text-surface-800 dark:border-eucalyptus-400/15 dark:bg-surface-800/60 dark:text-white">
               {Array.isArray(profile?.office_hours)
                 ? (profile.office_hours.length ? profile.office_hours.join(', ') : 'Not set yet')
                 : (profile?.office_hours || 'Not set yet')}
@@ -227,7 +226,7 @@ export default function FacultyDashboard({ user }) {
       </motion.section>
 
       {/* ─── Metric Cards Grid (Entire Card Clickable) ─── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
         {facultyStats.map((stat, i) => {
           const Icon = stat.icon;
           return (
@@ -238,27 +237,27 @@ export default function FacultyDashboard({ user }) {
               whileHover={shouldReduceMotion ? undefined : { y: -2, scale: 1.01 }}
               whileTap={shouldReduceMotion ? undefined : { scale: 0.99 }}
               onClick={() => navigate(stat.link)}
-              className="group flex w-full cursor-pointer select-none flex-col justify-between rounded-xl border border-[#98AA9D]/30 bg-white/90 p-3.5 text-left shadow-sm transition-all hover:border-[#697C70]/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#697C70] focus-visible:ring-offset-2 dark:border-[#98AA9D]/20 dark:bg-[#2D3536]/90 dark:hover:border-[#B3C9D6]/40 dark:focus-visible:ring-offset-[#1D2324] sm:p-4"
+              className="group flex min-h-44 w-full cursor-pointer select-none flex-col justify-between rounded-2xl border border-eucalyptus-400/30 bg-white/90 p-4 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-eucalyptus-500/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-eucalyptus-500 focus-visible:ring-offset-2 dark:border-eucalyptus-400/15 dark:bg-surface-900/90 dark:hover:border-mist-300/40 dark:focus-visible:ring-offset-surface-900 sm:p-5"
             >
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <div className="rounded-lg border border-[#98AA9D]/30 bg-[#98AA9D]/15 p-2 text-[#697C70] dark:border-[#B3C9D6]/25 dark:bg-[#697C70]/25 dark:text-[#B3C9D6]">
+                  <div className="rounded-xl border border-eucalyptus-400/30 bg-eucalyptus-100 p-2.5 text-eucalyptus-700 dark:border-eucalyptus-400/20 dark:bg-eucalyptus-500/15 dark:text-eucalyptus-200">
                     <Icon className="w-4 h-4" />
                   </div>
-                  <ArrowRight className="h-3.5 w-3.5 text-[#697C70]/60 transition-transform group-hover:translate-x-1 group-hover:text-[#697C70] dark:text-[#98AA9D] dark:group-hover:text-[#B3C9D6]" />
+                  <ArrowRight className="h-4 w-4 text-eucalyptus-700/60 transition-transform group-hover:translate-x-1 group-hover:text-eucalyptus-800 dark:text-eucalyptus-300/70 dark:group-hover:text-eucalyptus-200" />
                 </div>
-                <h3 className="text-xs font-bold uppercase tracking-wide text-[#697C70] transition-colors group-hover:text-[#2D3536] dark:text-[#B3C9D6] dark:group-hover:text-[#F2EFE2]">
+                <h3 className="text-xs font-bold uppercase tracking-wide text-surface-600 transition-colors group-hover:text-surface-900 dark:text-surface-300 dark:group-hover:text-white">
                   {stat.label}
                 </h3>
-                <p className="mt-1 text-xl font-extrabold tracking-tight text-[#2D3536] dark:text-[#F2EFE2]">
+                <p className="mt-2 font-mono text-2xl font-extrabold tracking-tight text-surface-900 dark:text-white">
                   {stat.count}
                 </p>
-                <p className="mt-0.5 text-[11px] leading-snug text-[#697C70] dark:text-[#98AA9D]">
+                <p className="mt-1 text-xs leading-snug text-surface-600 dark:text-surface-400">
                   {stat.subtext}
                 </p>
               </div>
 
-              <div className="mt-2.5 inline-flex items-center justify-between text-xs font-semibold text-[#697C70] group-hover:text-[#2D3536] dark:text-[#B3C9D6] dark:group-hover:text-[#F2EFE2]">
+              <div className="mt-4 flex w-full items-center justify-between border-t border-surface-200/80 pt-3 text-xs font-semibold text-eucalyptus-700 group-hover:text-eucalyptus-900 dark:border-surface-700 dark:text-mist-300 dark:group-hover:text-mist-100">
                 <span>{stat.actionLabel}</span>
                 <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
               </div>
@@ -268,9 +267,9 @@ export default function FacultyDashboard({ user }) {
       </div>
 
       {/* ─── Faculty Role & Action Guide ─── */}
-      <motion.div {...fadeUp(0.3)} className="glass-card p-6 sm:p-7 border-l-4 border-l-primary-500">
-        <div className="flex items-start gap-3.5 mb-4">
-          <div className="p-2 rounded-lg bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-400">
+      <motion.div {...fadeUp(0.3)} className="glass-card rounded-2xl border border-eucalyptus-400/30 p-5 shadow-sm dark:border-eucalyptus-400/15 sm:p-7">
+        <div className="mb-5 flex items-start gap-3.5">
+          <div className="rounded-xl border border-eucalyptus-400/30 bg-eucalyptus-100 p-2.5 text-eucalyptus-700 dark:border-eucalyptus-400/20 dark:bg-eucalyptus-500/15 dark:text-eucalyptus-200">
             <Info className="w-5 h-5" />
           </div>
           <div>
@@ -283,10 +282,10 @@ export default function FacultyDashboard({ user }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-5">
-          <div className="rounded-xl bg-surface-50/70 dark:bg-surface-800/40 p-4 border border-surface-200/50 dark:border-surface-700/50">
+        <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-2xl border border-surface-200/80 bg-eucalyptus-50/40 p-4 dark:border-surface-700 dark:bg-surface-800/40">
             <div className="flex items-center gap-2 font-semibold text-sm text-surface-900 dark:text-white mb-2">
-              <Megaphone className="w-4 h-4 text-primary-600 dark:text-primary-300" />
+              <Megaphone className="h-4 w-4 text-eucalyptus-700 dark:text-eucalyptus-300" />
               1. Announcements
             </div>
             <p className="text-xs text-surface-600 dark:text-surface-400 leading-relaxed">
@@ -294,7 +293,7 @@ export default function FacultyDashboard({ user }) {
             </p>
           </div>
 
-          <div className="rounded-xl bg-surface-50/70 dark:bg-surface-800/40 p-4 border border-surface-200/50 dark:border-surface-700/50">
+          <div className="rounded-2xl border border-surface-200/80 bg-eucalyptus-50/40 p-4 dark:border-surface-700 dark:bg-surface-800/40">
             <div className="flex items-center gap-2 font-semibold text-sm text-surface-900 dark:text-white mb-2">
               <BookOpen className="w-4 h-4 text-mist-600" />
               2. Resource Approvals
@@ -304,7 +303,7 @@ export default function FacultyDashboard({ user }) {
             </p>
           </div>
 
-          <div className="rounded-xl bg-surface-50/70 dark:bg-surface-800/40 p-4 border border-surface-200/50 dark:border-surface-700/50">
+          <div className="rounded-2xl border border-surface-200/80 bg-eucalyptus-50/40 p-4 dark:border-surface-700 dark:bg-surface-800/40">
             <div className="flex items-center gap-2 font-semibold text-sm text-surface-900 dark:text-white mb-2">
               <ShieldCheck className="w-4 h-4 text-mist-600" />
               3. Level-1 Complaints
@@ -314,9 +313,10 @@ export default function FacultyDashboard({ user }) {
             </p>
           </div>
 
-          <div 
+          <button
+            type="button"
             onClick={() => navigate('/academic')}
-            className="rounded-xl bg-surface-50/70 dark:bg-surface-800/40 p-4 border border-surface-200/50 dark:border-surface-700/50 cursor-pointer hover:border-eucalyptus-500/40 transition-colors"
+            className="rounded-2xl border border-surface-200/80 bg-eucalyptus-50/40 p-4 text-left transition-colors hover:border-eucalyptus-500/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-eucalyptus-500 dark:border-surface-700 dark:bg-surface-800/40"
           >
             <div className="flex items-center gap-2 font-semibold text-sm text-surface-900 dark:text-white mb-2">
               <TrendingUp className="w-4 h-4 text-eucalyptus-600" />
@@ -325,18 +325,18 @@ export default function FacultyDashboard({ user }) {
             <p className="text-xs text-surface-600 dark:text-surface-400 leading-relaxed">
               Click to view live academic requests and subject difficulty trends across your department.
             </p>
-          </div>
+          </button>
         </div>
       </motion.div>
 
       {/* ─── Workload Queues Tabs ─── */}
-      <motion.div {...fadeUp(0.4)} className="glass-card p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-surface-200 dark:border-surface-800 gap-4">
+      <motion.div {...fadeUp(0.4)} className="glass-card rounded-2xl border border-eucalyptus-400/25 p-4 shadow-sm dark:border-eucalyptus-400/15 sm:p-6">
+        <div className="flex flex-col justify-between gap-4 border-b border-surface-200 pb-4 dark:border-surface-700 sm:flex-row sm:items-center">
           <div className="flex items-center gap-3">
             <h3 className="text-base font-bold text-surface-900 dark:text-white">
               Faculty Workload Queues
             </h3>
-            <span className="text-xs px-2.5 py-0.5 rounded-full bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 font-semibold">
+            <span className="rounded-full border border-eucalyptus-400/30 bg-eucalyptus-100 px-2.5 py-1 text-xs font-semibold text-eucalyptus-800 dark:border-eucalyptus-400/20 dark:bg-eucalyptus-500/10 dark:text-eucalyptus-200">
               Live
             </span>
           </div>
@@ -346,10 +346,10 @@ export default function FacultyDashboard({ user }) {
               type="button"
               aria-pressed={activeTab === 'announcements'}
               onClick={() => setActiveTab('announcements')}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900 ${
+              className={`min-h-10 shrink-0 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-eucalyptus-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900 ${
                 activeTab === 'announcements'
-                  ? 'bg-primary-600 text-white'
-                  : 'bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-300 hover:bg-surface-200'
+                  ? 'bg-eucalyptus-700 text-white shadow-sm'
+                  : 'border border-surface-200 bg-surface-50 text-surface-600 hover:border-eucalyptus-400 hover:text-surface-900 dark:border-surface-700 dark:bg-surface-800 dark:text-surface-300'
               }`}
             >
               Announcements ({pendingAnnouncements.length})
@@ -358,10 +358,10 @@ export default function FacultyDashboard({ user }) {
               type="button"
               aria-pressed={activeTab === 'resources'}
               onClick={() => setActiveTab('resources')}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900 ${
+              className={`min-h-10 shrink-0 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-eucalyptus-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900 ${
                 activeTab === 'resources'
-                  ? 'bg-primary-600 text-white'
-                  : 'bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-300 hover:bg-surface-200'
+                  ? 'bg-eucalyptus-700 text-white shadow-sm'
+                  : 'border border-surface-200 bg-surface-50 text-surface-600 hover:border-eucalyptus-400 hover:text-surface-900 dark:border-surface-700 dark:bg-surface-800 dark:text-surface-300'
               }`}
             >
               Resources ({pendingResources.length})
@@ -370,10 +370,10 @@ export default function FacultyDashboard({ user }) {
               type="button"
               aria-pressed={activeTab === 'complaints'}
               onClick={() => setActiveTab('complaints')}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900 ${
+              className={`min-h-10 shrink-0 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-eucalyptus-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-900 ${
                 activeTab === 'complaints'
-                  ? 'bg-primary-600 text-white'
-                  : 'bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-300 hover:bg-surface-200'
+                  ? 'bg-eucalyptus-700 text-white shadow-sm'
+                  : 'border border-surface-200 bg-surface-50 text-surface-600 hover:border-eucalyptus-400 hover:text-surface-900 dark:border-surface-700 dark:bg-surface-800 dark:text-surface-300'
               }`}
             >
               Complaints ({complaints.length})
@@ -384,6 +384,15 @@ export default function FacultyDashboard({ user }) {
         {/* Tab Content */}
         <AnimatePresence mode="wait" initial={false}>
         <motion.div key={activeTab} {...tabMotion} className="mt-5">
+          {loading ? (
+            <div className="flex min-h-36 items-center justify-center rounded-2xl border border-surface-200/80 bg-surface-50/50 dark:border-surface-700 dark:bg-surface-800/30">
+              <div className="text-center">
+                <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-eucalyptus-600 border-t-transparent dark:border-eucalyptus-300" />
+                <p className="mt-3 text-xs font-semibold text-surface-500 dark:text-surface-400">Loading workload queue…</p>
+              </div>
+            </div>
+          ) : (
+            <>
           {activeTab === 'announcements' && (
             <div>
               <div className="mb-4 flex items-center justify-between">
@@ -510,17 +519,19 @@ export default function FacultyDashboard({ user }) {
               )}
             </div>
           )}
+            </>
+          )}
         </motion.div>
         </AnimatePresence>
       </motion.div>
 
       {/* ─── Faculty Quick Action Links ─── */}
-      <motion.div {...fadeUp(0.5)} className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+      <motion.div {...fadeUp(0.5)} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 sm:gap-4">
         <Link
           to="/announcements"
-          className="glass-card p-4 flex items-center gap-3.5 hover:border-primary-500/50 hover:bg-surface-50/50 dark:hover:bg-surface-800/40 transition-all group"
+          className="glass-card flex min-h-20 items-center gap-3.5 rounded-2xl border border-eucalyptus-400/25 p-4 transition-all hover:-translate-y-0.5 hover:border-eucalyptus-500/50 hover:shadow-md dark:border-eucalyptus-400/15"
         >
-          <div className="p-3 rounded-xl bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300 group-hover:scale-105 transition-transform">
+          <div className="rounded-xl border border-eucalyptus-400/30 bg-eucalyptus-100 p-3 text-eucalyptus-700 transition-transform group-hover:scale-105 dark:border-eucalyptus-400/20 dark:bg-eucalyptus-500/15 dark:text-eucalyptus-200">
             <Megaphone className="w-5 h-5" />
           </div>
           <div>
@@ -531,9 +542,9 @@ export default function FacultyDashboard({ user }) {
 
         <Link
           to="/academic"
-          className="glass-card p-4 flex items-center gap-3.5 hover:border-eucalyptus-500/50 hover:bg-surface-50/50 dark:hover:bg-surface-800/40 transition-all group"
+          className="glass-card flex min-h-20 items-center gap-3.5 rounded-2xl border border-mist-400/25 p-4 transition-all hover:-translate-y-0.5 hover:border-mist-500/50 hover:shadow-md dark:border-mist-400/15"
         >
-          <div className="p-3 rounded-xl bg-eucalyptus-100 dark:bg-eucalyptus-900/40 text-eucalyptus-700 dark:text-eucalyptus-300 group-hover:scale-105 transition-transform">
+          <div className="rounded-xl border border-mist-400/30 bg-mist-100 p-3 text-mist-700 transition-transform group-hover:scale-105 dark:border-mist-400/20 dark:bg-mist-500/15 dark:text-mist-200">
             <TrendingUp className="w-5 h-5" />
           </div>
           <div>
@@ -544,9 +555,9 @@ export default function FacultyDashboard({ user }) {
 
         <Link
           to="/resources"
-          className="glass-card p-4 flex items-center gap-3.5 hover:border-primary-500/50 hover:bg-surface-50/50 dark:hover:bg-surface-800/40 transition-all group"
+          className="glass-card flex min-h-20 items-center gap-3.5 rounded-2xl border border-eucalyptus-400/25 p-4 transition-all hover:-translate-y-0.5 hover:border-eucalyptus-500/50 hover:shadow-md dark:border-eucalyptus-400/15"
         >
-          <div className="p-3 rounded-xl bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300 group-hover:scale-105 transition-transform">
+          <div className="rounded-xl border border-eucalyptus-400/30 bg-eucalyptus-100 p-3 text-eucalyptus-700 transition-transform group-hover:scale-105 dark:border-eucalyptus-400/20 dark:bg-eucalyptus-500/15 dark:text-eucalyptus-200">
             <BookOpen className="w-5 h-5" />
           </div>
           <div>
@@ -557,9 +568,9 @@ export default function FacultyDashboard({ user }) {
 
         <Link
           to="/profile"
-          className="glass-card p-4 flex items-center gap-3.5 hover:border-primary-500/50 hover:bg-surface-50/50 dark:hover:bg-surface-800/40 transition-all group"
+          className="glass-card flex min-h-20 items-center gap-3.5 rounded-2xl border border-eucalyptus-400/25 p-4 transition-all hover:-translate-y-0.5 hover:border-eucalyptus-500/50 hover:shadow-md dark:border-eucalyptus-400/15"
         >
-          <div className="p-3 rounded-xl bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-300 group-hover:scale-105 transition-transform">
+          <div className="rounded-xl border border-mist-400/30 bg-mist-100 p-3 text-mist-700 transition-transform group-hover:scale-105 dark:border-mist-400/20 dark:bg-mist-500/15 dark:text-mist-200">
             <Clock className="w-5 h-5" />
           </div>
           <div>

@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import PropTypes from 'prop-types';
 import { BarChart, Bar, Legend, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { TrendingUp } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -7,29 +8,29 @@ const CustomTooltip = ({ active, payload }) => {
   if (active && payload && payload.length) {
     const item = payload[0].payload;
     return (
-      <div className="glass-card-brand p-4 rounded-2xl shadow-2xl min-w-[200px] border border-white/10">
-        <p className="text-sm font-bold text-white mb-2 pb-1 border-b border-white/10">
+      <div className="min-w-[220px] rounded-2xl border border-eucalyptus-400/30 bg-[#FAF8F2]/98 p-4 shadow-2xl backdrop-blur-md dark:border-eucalyptus-400/20 dark:bg-surface-900/98">
+        <p className="mb-2 border-b border-surface-200 pb-2 text-sm font-bold text-surface-900 dark:border-surface-700 dark:text-white">
           {item.subject}
         </p>
         <div className="space-y-1.5 font-mono">
           <div className="flex justify-between items-center text-xs">
-            <span className="text-slate-300 font-medium">Total Requests:</span>
-            <span className="font-bold text-pink-300">{item.total_requests}</span>
+            <span className="font-medium text-surface-600 dark:text-surface-400">Total Requests:</span>
+            <span className="font-bold text-eucalyptus-800 dark:text-eucalyptus-200">{item.total_requests}</span>
           </div>
           <div className="flex justify-between items-center text-xs">
-            <span className="text-slate-300 font-medium">Critical Urgency:</span>
+            <span className="font-medium text-surface-600 dark:text-surface-400">Critical Urgency:</span>
             <span className={`font-bold ${Number(item.critical_count) > 0 ? 'text-soot-600' : 'text-slate-400'}`}>
               {Number(item.critical_count)}
             </span>
           </div>
           <div className="flex justify-between items-center text-xs">
-            <span className="text-slate-300 font-medium">Resolved:</span>
+            <span className="font-medium text-surface-600 dark:text-surface-400">Resolved:</span>
             <span className={`font-bold ${Number(item.resolved_count) > 0 ? 'text-eucalyptus-600' : 'text-slate-400'}`}>
               {Number(item.resolved_count)}
             </span>
           </div>
           <div className="flex justify-between items-center text-xs">
-            <span className="text-slate-300 font-medium">Unmatched 24h+:</span>
+            <span className="font-medium text-surface-600 dark:text-surface-400">Unmatched 24h+:</span>
             <span className={`font-bold ${Number(item.unmatched_24h_count) > 0 ? 'text-mist-600' : 'text-slate-400'}`}>
               {Number(item.unmatched_24h_count || 0)}
             </span>
@@ -43,8 +44,33 @@ const CustomTooltip = ({ active, payload }) => {
 
 const FacultyTrends = ({ data }) => {
   const shouldReduceMotion = useReducedMotion();
+  const chartContainerRef = useRef(null);
+  const [chartReady, setChartReady] = useState(false);
   const trendRows = Array.isArray(data) ? data : data?.trends || [];
   const unmatchedRequests = Array.isArray(data?.unmatched_requests) ? data.unmatched_requests : [];
+
+  useEffect(() => {
+    const element = chartContainerRef.current;
+    if (!element) return undefined;
+
+    const measure = () => {
+      const rect = element.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) setChartReady(true);
+    };
+
+    measure();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measure);
+      return () => window.removeEventListener('resize', measure);
+    }
+
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (entry?.contentRect.width > 0 && entry.contentRect.height > 0) setChartReady(true);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [trendRows.length]);
 
   if (trendRows.length === 0 && unmatchedRequests.length === 0) {
     return (
@@ -52,9 +78,9 @@ const FacultyTrends = ({ data }) => {
         initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.18 }}
-        className="glass-card p-10 rounded-2xl text-center border border-slate-200/60 dark:border-white/5"
+        className="glass-card rounded-2xl border border-eucalyptus-400/25 p-10 text-center dark:border-eucalyptus-400/15"
       >
-        <TrendingUp className="w-10 h-10 mx-auto mb-3 text-primary-500/60 dark:text-pink-500/60" />
+        <TrendingUp className="mx-auto mb-3 h-10 w-10 text-eucalyptus-600/60 dark:text-eucalyptus-300/60" />
         <h3 className="text-base font-bold text-slate-800 dark:text-white">No Trend Data Yet</h3>
         <p className="text-xs text-slate-500 dark:text-surface-400 mt-1">Department trends will populate as academic requests are submitted and matched.</p>
       </motion.div>
@@ -73,19 +99,19 @@ const FacultyTrends = ({ data }) => {
       className="space-y-6"
     >
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="glass-card p-5 rounded-2xl border border-slate-200/60 dark:border-white/5">
+        <div className="glass-card rounded-2xl border border-eucalyptus-400/25 p-5 dark:border-eucalyptus-400/15">
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-surface-400 mb-1">Total Requests</div>
           <div className="text-2xl font-extrabold font-mono text-primary-700 dark:text-pink-400">{totalRequests}</div>
         </div>
-        <div className="glass-card p-5 rounded-2xl border border-slate-200/60 dark:border-white/5">
+        <div className="glass-card rounded-2xl border border-eucalyptus-400/25 p-5 dark:border-eucalyptus-400/15">
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-surface-400 mb-1">Critical Urgency</div>
           <div className="text-2xl font-extrabold font-mono text-soot-700 dark:text-soot-300">{criticalCount}</div>
         </div>
-        <div className="glass-card p-5 rounded-2xl border border-slate-200/60 dark:border-white/5">
+        <div className="glass-card rounded-2xl border border-eucalyptus-400/25 p-5 dark:border-eucalyptus-400/15">
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-surface-400 mb-1">Resolved</div>
           <div className="text-2xl font-extrabold font-mono text-eucalyptus-700 dark:text-eucalyptus-300">{resolvedCount}</div>
         </div>
-        <div className="glass-card p-5 rounded-2xl border border-slate-200/60 dark:border-white/5">
+        <div className="glass-card rounded-2xl border border-eucalyptus-400/25 p-5 dark:border-eucalyptus-400/15">
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-surface-400 mb-1">Unmatched 24h+</div>
           <div className="text-2xl font-extrabold font-mono text-mist-700 dark:text-mist-300">
             {unmatchedRequests.length}
@@ -93,18 +119,25 @@ const FacultyTrends = ({ data }) => {
         </div>
       </div>
 
-      <div className="glass-card-brand p-6 sm:p-8 rounded-3xl border border-white/10 dark:bg-[#151b21]">
+      <div className="glass-card rounded-3xl border border-eucalyptus-400/25 p-5 shadow-sm dark:border-eucalyptus-400/15 sm:p-8">
         <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-6 flex items-center gap-2">
-          <div className="p-2 rounded-xl bg-primary-500/10 border border-primary-500/20 text-primary-600 dark:text-pink-500">
+          <div className="rounded-xl border border-eucalyptus-400/20 bg-eucalyptus-500/10 p-2 text-eucalyptus-700 dark:text-eucalyptus-300">
             <TrendingUp className="w-4 h-4" />
           </div>
           Academic Volume Trends <span className="text-xs font-mono font-normal text-slate-500 dark:text-surface-400">(30 Day Horizon)</span>
         </h3>
 
-        <div className="h-72 w-full">
-          <ResponsiveContainer width="100%" height="100%">
+        <div ref={chartContainerRef} className="h-72 w-full min-w-0" style={{ minHeight: '18rem' }}>
+          {chartReady && (
+          <ResponsiveContainer
+            width="100%"
+            height="100%"
+            minWidth={0}
+            minHeight={288}
+            initialDimension={{ width: 640, height: 288 }}
+          >
             <BarChart data={trendRows} margin={{ top: 8, right: 12, left: -12, bottom: 4 }}>
-              <CartesianGrid strokeDasharray="3 4" vertical={false} stroke="rgba(99,102,241,0.14)" />
+              <CartesianGrid strokeDasharray="3 4" vertical={false} stroke="rgba(105,124,112,0.18)" />
               <XAxis
                 dataKey="subject"
                 axisLine={false}
@@ -119,7 +152,7 @@ const FacultyTrends = ({ data }) => {
               />
               <Tooltip
                 content={<CustomTooltip />}
-                cursor={{ fill: 'rgba(99, 102, 241, 0.08)' }}
+                cursor={{ fill: 'rgba(152, 170, 157, 0.12)' }}
               />
               <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
               <Bar name="Total Requests" dataKey="total_requests" fill="#697C70" radius={[6, 6, 0, 0]} barSize={22} animationDuration={shouldReduceMotion ? 0 : 800} />
@@ -127,6 +160,7 @@ const FacultyTrends = ({ data }) => {
               <Bar name="Unmatched 24h+" dataKey="unmatched_24h_count" fill="#B3C9D6" radius={[6, 6, 0, 0]} barSize={22} animationDuration={shouldReduceMotion ? 0 : 800} />
             </BarChart>
           </ResponsiveContainer>
+          )}
         </div>
 
         <div className="mt-6 pt-6 border-t border-slate-200/70 dark:border-white/10">
@@ -151,7 +185,7 @@ const FacultyTrends = ({ data }) => {
       </div>
 
       {unmatchedRequests.length > 0 && (
-        <section aria-label="Unmatched academic requests" className="glass-card border-l-4 border-l-mist-500 rounded-2xl p-6 border border-slate-200/60 dark:border-white/5">
+        <section aria-label="Unmatched academic requests" className="glass-card rounded-2xl border border-l-4 border-mist-400/30 border-l-mist-500 p-5 dark:border-mist-700/40 sm:p-6">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h3 className="text-base font-bold text-slate-900 dark:text-white">Unmatched Requests</h3>
@@ -175,6 +209,29 @@ const FacultyTrends = ({ data }) => {
       )}
     </motion.div>
   );
+};
+
+CustomTooltip.propTypes = {
+  active: PropTypes.bool,
+  payload: PropTypes.arrayOf(PropTypes.shape({
+    payload: PropTypes.shape({
+      subject: PropTypes.string,
+      total_requests: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+      critical_count: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+      resolved_count: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+      unmatched_24h_count: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+    }),
+  })),
+};
+
+FacultyTrends.propTypes = {
+  data: PropTypes.oneOfType([
+    PropTypes.array,
+    PropTypes.shape({
+      trends: PropTypes.array,
+      unmatched_requests: PropTypes.array,
+    }),
+  ]),
 };
 
 export default FacultyTrends;

@@ -75,21 +75,21 @@ export default function PrivacyPolicy() {
       {/* Header */}
       <motion.div
         {...fadeUp(0)}
-        className="rounded-2xl border border-[#98AA9D]/30 bg-white/90 p-6 shadow-sm dark:border-[#98AA9D]/20 dark:bg-[#2D3536]/90"
+        className="glass-card rounded-3xl border border-eucalyptus-400/30 p-5 shadow-sm dark:border-eucalyptus-400/20 sm:p-7"
       >
         <div className="flex items-start gap-4">
-          <div className="rounded-xl bg-[#697C70]/15 p-3 text-[#697C70] dark:bg-[#B3C9D6]/15 dark:text-[#B3C9D6]">
+          <div className="rounded-2xl border border-eucalyptus-400/30 bg-eucalyptus-100 p-3 text-eucalyptus-700 dark:border-eucalyptus-400/20 dark:bg-eucalyptus-500/15 dark:text-eucalyptus-200">
             <ShieldCheck className="h-6 w-6" />
           </div>
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#98AA9D]/20 px-2.5 py-0.5 text-xs font-semibold text-[#697C70] dark:bg-[#697C70]/30 dark:text-[#B3C9D6]">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-eucalyptus-400/30 bg-eucalyptus-100 px-2.5 py-1 text-xs font-semibold text-eucalyptus-800 dark:border-eucalyptus-400/20 dark:bg-eucalyptus-500/10 dark:text-eucalyptus-200">
               <Lock className="h-3 w-3" />
               PeerBridge Governance &amp; Safety
             </span>
-            <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-[#2D3536] dark:text-[#F2EFE2]">
+            <h1 className="mt-2 font-display text-2xl font-bold tracking-tight text-surface-900 dark:text-white sm:text-3xl">
               Privacy, Policy &amp; Platform Workflow
             </h1>
-            <p className="mt-1 text-sm text-[#697C70] dark:text-[#B3C9D6]">
+            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-surface-600 dark:text-surface-300">
               Important guidelines on anonymity, data protection, student-faculty boundaries, and how PeerBridge handles safety and moderation.
             </p>
           </div>
@@ -104,17 +104,17 @@ export default function PrivacyPolicy() {
             <motion.div
               key={item.title}
               {...fadeUp(0.05 + idx * 0.04)}
-              className="rounded-xl border border-[#98AA9D]/30 bg-white/90 p-5 shadow-sm transition-colors hover:border-[#697C70]/50 dark:border-[#98AA9D]/20 dark:bg-[#2D3536]/90 dark:hover:border-[#B3C9D6]/40"
+              className="glass-card rounded-2xl border border-eucalyptus-400/25 p-5 shadow-sm transition-colors hover:-translate-y-0.5 hover:border-eucalyptus-500/50 dark:border-eucalyptus-400/15"
             >
               <div className="flex items-center gap-3">
-                <div className="rounded-lg bg-[#98AA9D]/15 p-2 text-[#697C70] dark:bg-[#697C70]/25 dark:text-[#B3C9D6]">
+                <div className="rounded-xl border border-eucalyptus-400/30 bg-eucalyptus-100 p-2.5 text-eucalyptus-700 dark:border-eucalyptus-400/20 dark:bg-eucalyptus-500/15 dark:text-eucalyptus-200">
                   <Icon className="h-5 w-5" />
                 </div>
-                <h2 className="text-base font-bold text-[#2D3536] dark:text-[#F2EFE2]">
+                <h2 className="font-display text-base font-bold text-surface-900 dark:text-white">
                   {item.title}
                 </h2>
               </div>
-              <p className="mt-2.5 text-sm leading-relaxed text-[#697C70] dark:text-[#B3C9D6]/90">
+              <p className="mt-2.5 text-sm leading-relaxed text-surface-600 dark:text-surface-300">
                 {item.description}
               </p>
             </motion.div>
@@ -125,7 +125,7 @@ export default function PrivacyPolicy() {
       {/* Platform Flow */}
       <motion.div
         {...fadeUp(0.2)}
-        className="rounded-2xl border border-[#98AA9D]/30 bg-white/90 p-6 shadow-sm dark:border-[#98AA9D]/20 dark:bg-[#2D3536]/90"
+        className="glass-card rounded-3xl border border-eucalyptus-400/25 p-5 shadow-sm dark:border-eucalyptus-400/15 sm:p-6"
       >
         <div className="flex items-center gap-2.5 mb-4">
           <GitBranch className="h-5 w-5 text-[#697C70] dark:text-[#B3C9D6]" />
@@ -138,7 +138,7 @@ export default function PrivacyPolicy() {
           {WORKFLOW_STEPS.map((w, idx) => (
             <div
               key={w.step}
-              className="relative flex flex-col justify-between rounded-xl border border-[#98AA9D]/25 bg-[#F2EFE2]/60 p-4 dark:border-[#98AA9D]/15 dark:bg-[#1D2324]/70"
+              className="relative flex flex-col justify-between rounded-2xl border border-eucalyptus-400/25 bg-eucalyptus-50/50 p-4 dark:border-eucalyptus-400/15 dark:bg-surface-800/50"
             >
               <div>
                 <div className="flex items-center justify-between">
@@ -164,7 +164,7 @@ export default function PrivacyPolicy() {
       {/* Key Commitments */}
       <motion.div
         {...fadeUp(0.25)}
-        className="rounded-2xl border border-[#98AA9D]/30 bg-white/90 p-6 shadow-sm dark:border-[#98AA9D]/20 dark:bg-[#2D3536]/90"
+        className="glass-card rounded-3xl border border-eucalyptus-400/25 p-5 shadow-sm dark:border-eucalyptus-400/15 sm:p-6"
       >
         <div className="flex items-center gap-2.5 mb-3">
           <FileWarning className="h-5 w-5 text-[#697C70] dark:text-[#B3C9D6]" />

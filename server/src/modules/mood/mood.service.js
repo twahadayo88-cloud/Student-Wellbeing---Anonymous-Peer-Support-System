@@ -110,6 +110,11 @@ class MoodService {
          VALUES (?, ?, ?, ?, ?)`,
         [moodSubjectId, profileRows[0].department || null, moodScore, finalNote, consecutiveLowCount]
       );
+      const { emitAdminEvent } = require('../../config/socket.config');
+      emitAdminEvent('admin:mood_updated', {
+        department: profileRows[0].department || null,
+        date: new Date().toISOString().slice(0, 10),
+      }, profileRows[0].department);
       return { id: result.insertId, alreadyCheckedIn: false };
     } finally {
       try {
@@ -168,27 +173,39 @@ class MoodService {
     };
   }
 
-  async getAggregatedTrendsByDepartment() {
-    const minParticipants = Number(process.env.MIN_MOOD_AGGREGATE) || 1;
+  async getAggregatedTrendsByDepartment(department = null, range = null) {
+    const configuredMinimum = Number(process.env.MIN_MOOD_AGGREGATE) || 5;
+    const minParticipants = Math.max(configuredMinimum, MIN_AGGREGATE_PARTICIPANTS);
+    const departmentFilter = department ? 'AND department = ?' : '';
     const [rows] = await query(
-      `SELECT 
-         CASE 
-           WHEN LOWER(TRIM(department)) = 'computer science' THEN 'Computer Science'
-           WHEN LOWER(TRIM(department)) = 'electrical engineering' THEN 'Electrical Engineering'
-           WHEN LOWER(TRIM(department)) = 'psychology' THEN 'Psychology'
-           ELSE TRIM(department)
-         END AS department,
-         DATE(created_at) AS date,
-         AVG(mood_score) AS avg_score,
-         COUNT(*) AS check_in_count,
-         COUNT(DISTINCT mood_subject_id) AS participant_count
-       FROM mood_entries
-       WHERE created_at >= DATE_SUB(NOW(), INTERVAL 90 DAY)
-         AND department IS NOT NULL AND department <> ''
-       GROUP BY department, DATE(created_at)
-       HAVING COUNT(DISTINCT mood_subject_id) >= ?
+      `SELECT department, week_start AS date,
+              AVG(participant_avg) AS avg_score,
+              SUM(check_in_count) AS check_in_count,
+              COUNT(*) AS participant_count
+       FROM (
+         SELECT
+           CASE
+             WHEN LOWER(TRIM(department)) = 'computer science' THEN 'Computer Science'
+             WHEN LOWER(TRIM(department)) = 'electrical engineering' THEN 'Electrical Engineering'
+             WHEN LOWER(TRIM(department)) = 'psychology' THEN 'Psychology'
+             ELSE TRIM(department)
+           END AS department,
+           DATE_SUB(DATE(created_at), INTERVAL WEEKDAY(created_at) DAY) AS week_start,
+           mood_subject_id,
+           AVG(mood_score) AS participant_avg,
+           COUNT(*) AS check_in_count
+         FROM mood_entries
+         WHERE ${range
+           ? 'created_at >= ? AND created_at < DATE_ADD(?, INTERVAL 1 DAY)'
+           : 'created_at >= DATE_SUB(NOW(), INTERVAL 90 DAY)'}
+           AND department IS NOT NULL AND department <> ''
+           ${departmentFilter}
+         GROUP BY department, week_start, mood_subject_id
+       ) AS participant_moods
+       GROUP BY department, week_start
+       HAVING COUNT(*) >= ?
        ORDER BY department ASC, date ASC`,
-      [minParticipants]
+      [...(range ? [range.from, range.to] : []), ...(department ? [department] : []), minParticipants]
     );
 
     const trends = {};

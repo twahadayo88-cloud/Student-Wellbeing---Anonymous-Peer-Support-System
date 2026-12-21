@@ -1,36 +1,36 @@
-function validateRegister(body) {
+const env = require('../../config/env.config');
+
+function isAllowedUniversityEmail(email, allowedDomains = env.allowedEmailDomains) {
+  if (typeof email !== 'string' || !Array.isArray(allowedDomains)) return false;
+  const normalizedEmail = email.trim().toLowerCase();
+  const parts = normalizedEmail.split('@');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
+      || parts.length !== 2
+      || !parts[0]
+      || !parts[1]) return false;
+  const configuredDomains = allowedDomains
+    .filter(domain => typeof domain === 'string')
+    .map(domain => domain.trim().toLowerCase().replace(/^@/, '').replace(/\.$/, ''))
+    .filter(Boolean);
+  return configuredDomains.includes(parts[1]);
+}
+
+function validateRegister(body, allowedDomains = env.allowedEmailDomains) {
   const errors = [];
 
   if (!body.email || typeof body.email !== 'string') {
     errors.push('Email is required');
   } else {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    const sanitizedEmail = body.email.toLowerCase();
-    
-    const env = require('../../config/env.config');
-    const allowedDomain = env.allowedEmailDomain;
-    const defaultDomains = ['.edu.pk', '.edu', '.ac.uk', '.ac.pk']; 
-    const blockedDomains = ['@gmail.com', '@yahoo.com', '@hotmail.com', '@outlook.com', '@live.com'];
+    const sanitizedEmail = body.email.trim().toLowerCase();
 
     if (!emailRegex.test(sanitizedEmail)) {
       errors.push('Invalid email format');
-    } else {
-      const isBlocked = blockedDomains.some(domain => sanitizedEmail.endsWith(domain));
-      if (isBlocked) {
-        errors.push('Personal email addresses are not allowed. Please use your university email.');
-      } else {
-        if (allowedDomain) {
-           const cleanAllowed = allowedDomain.startsWith('@') ? allowedDomain : '@' + allowedDomain;
-           if (!sanitizedEmail.endsWith(cleanAllowed)) {
-             errors.push(`Registration is restricted to the authorized university domain (${allowedDomain})`);
-           }
-        } else {
-           const isUniversityEmail = defaultDomains.some(domain => sanitizedEmail.endsWith(domain));
-           if (!isUniversityEmail) {
-             errors.push(`Registration is restricted to authorized university domains (${defaultDomains.join(', ')})`);
-           }
-        }
-      }
+    } else if (!Array.isArray(allowedDomains) || allowedDomains.length === 0) {
+      errors.push('Registration is unavailable because no university email domain is configured');
+    } else if (!isAllowedUniversityEmail(sanitizedEmail, allowedDomains)) {
+      const domains = allowedDomains.filter(domain => typeof domain === 'string' && domain.trim());
+      errors.push(`Registration is restricted to the configured university domain${domains.length === 1 ? '' : 's'} (${domains.join(', ')})`);
     }
   }
 
@@ -103,6 +103,7 @@ function validateResetPassword(body) {
 }
 
 module.exports = {
+  isAllowedUniversityEmail,
   validateRegister,
   validateLogin,
   validateForgotPassword,

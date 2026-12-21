@@ -2,12 +2,13 @@ const express = require('express');
 const router = express.Router();
 const academicController = require('./academic.controller');
 const { protect, restrictTo } = require('../../middleware/auth.middleware');
+const attachDepartmentScope = require('../../middleware/department-scope.middleware');
 
 // Public/Student Routes
 router.post('/request', protect, restrictTo('student'), academicController.createRequest);
-router.get('/requests', protect, academicController.getRequests);
+router.get('/requests', protect, attachDepartmentScope, academicController.getRequests);
 router.get('/requests/my', protect, academicController.getMyRequests);
-router.get('/requests/:id', protect, academicController.getRequestById);
+router.get('/requests/:id', protect, attachDepartmentScope, academicController.getRequestById);
 router.patch('/requests/:id/status', protect, academicController.updateStatus);
 router.delete('/requests/:id', protect, academicController.closeRequest);
 

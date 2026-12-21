@@ -132,8 +132,8 @@ CREATE TABLE `broadcasts` (
 DROP TABLE IF EXISTS `chat_messages`;
 CREATE TABLE `chat_messages` (
   `id` int NOT NULL AUTO_INCREMENT,
-  `sender_id` int NOT NULL,
-  `receiver_id` int NOT NULL,
+  `sender_id` int DEFAULT NULL,
+  `receiver_id` int DEFAULT NULL,
   `message` text COLLATE utf8mb4_unicode_ci NOT NULL,
   `is_flagged` tinyint(1) DEFAULT '0',
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
@@ -147,8 +147,8 @@ CREATE TABLE `chat_messages` (
   KEY `idx_chat_sender` (`sender_id`),
   KEY `idx_chat_receiver` (`receiver_id`),
   KEY `idx_expires_at` (`expires_at`),
-  CONSTRAINT `chat_messages_ibfk_1` FOREIGN KEY (`sender_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `chat_messages_ibfk_2` FOREIGN KEY (`receiver_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+  CONSTRAINT `chat_messages_ibfk_1` FOREIGN KEY (`sender_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `chat_messages_ibfk_2` FOREIGN KEY (`receiver_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `chat_offer_exclusions`;
@@ -327,7 +327,7 @@ CREATE TABLE `moderation_queue` (
   `content_type` enum('post','message','upload','profile','academic_request','chat_request','broadcast','complaint','resource','notice_post') COLLATE utf8mb4_unicode_ci NOT NULL,
   `content_id` int DEFAULT NULL,
   `content_text` text COLLATE utf8mb4_unicode_ci,
-  `user_id` int NOT NULL,
+  `user_id` int DEFAULT NULL,
   `anonymous_id` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `ai_severity` enum('LOW','MEDIUM','HIGH') COLLATE utf8mb4_unicode_ci DEFAULT 'MEDIUM',
   `ai_reason` text COLLATE utf8mb4_unicode_ci,
@@ -337,7 +337,7 @@ CREATE TABLE `moderation_queue` (
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `user_id` (`user_id`),
-  CONSTRAINT `moderation_queue_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+  CONSTRAINT `moderation_queue_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `moderation_rules`;
@@ -356,6 +356,17 @@ CREATE TABLE `moderation_rules` (
   KEY `updated_by` (`updated_by`),
   CONSTRAINT `moderation_rules_ibfk_1` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
   CONSTRAINT `moderation_rules_ibfk_2` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+DROP TABLE IF EXISTS `moderation_settings`;
+CREATE TABLE `moderation_settings` (
+  `setting_key` varchar(64) NOT NULL,
+  `setting_value` decimal(4,3) NOT NULL,
+  `updated_by` int DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`setting_key`),
+  KEY `updated_by` (`updated_by`),
+  CONSTRAINT `moderation_settings_ibfk_1` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 DROP TABLE IF EXISTS `monthly_leaderboard`;
@@ -586,7 +597,7 @@ CREATE TABLE `refresh_tokens` (
 DROP TABLE IF EXISTS `reports`;
 CREATE TABLE `reports` (
   `id` int NOT NULL AUTO_INCREMENT,
-  `reporter_id` int NOT NULL,
+  `reporter_id` int DEFAULT NULL,
   `reported_id` int DEFAULT NULL,
   `reason` text COLLATE utf8mb4_unicode_ci,
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
@@ -603,8 +614,8 @@ CREATE TABLE `reports` (
   KEY `reporter_id` (`reporter_id`),
   KEY `reported_id` (`reported_id`),
   KEY `idx_reports_assigned_level` (`assigned_to`,`level`,`status`),
-  CONSTRAINT `reports_ibfk_1` FOREIGN KEY (`reporter_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `reports_ibfk_2` FOREIGN KEY (`reported_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+  CONSTRAINT `reports_ibfk_1` FOREIGN KEY (`reporter_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `reports_ibfk_2` FOREIGN KEY (`reported_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `request_appeals`;
@@ -758,7 +769,7 @@ CREATE TABLE `users` (
   `id` int NOT NULL AUTO_INCREMENT,
   `email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `password_hash` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `role` enum('student','faculty','admin','super_admin') COLLATE utf8mb4_unicode_ci DEFAULT 'student',
+  `role` enum('student','faculty','admin','department_admin','super_admin') COLLATE utf8mb4_unicode_ci DEFAULT 'student',
   `failed_attempts` int DEFAULT '0',
   `is_locked` tinyint(1) DEFAULT '0',
   `lock_until` datetime DEFAULT NULL,
@@ -774,6 +785,7 @@ CREATE TABLE `users` (
   `otp_failed_attempts` int DEFAULT '0',
   `deletion_warning_sent_at` datetime DEFAULT NULL,
   `last_login` datetime DEFAULT NULL,
+  `session_version` int NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`),
   UNIQUE KEY `email` (`email`),
   KEY `idx_users_email` (`email`)
@@ -785,12 +797,15 @@ CREATE TABLE `violation_history` (
   `user_id` int NOT NULL,
   `violation_type` varchar(100) DEFAULT NULL,
   `severity` enum('LOW','MEDIUM','HIGH') DEFAULT NULL,
+  `message_link` int DEFAULT NULL,
+  `source_key` varchar(191) DEFAULT NULL,
   `action_taken` enum('WARNING','REMOVAL','SUSPENSION','IDENTITY_REVEAL') DEFAULT NULL,
   `reviewed_by` int DEFAULT NULL,
   `justification` text,
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `user_id` (`user_id`),
+  UNIQUE KEY `uniq_violation_history_source_key` (`source_key`),
   CONSTRAINT `violation_history_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 

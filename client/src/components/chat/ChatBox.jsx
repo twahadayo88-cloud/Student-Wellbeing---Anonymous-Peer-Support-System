@@ -1,10 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
+import PropTypes from 'prop-types';
 import { Flag, Ban, Check, CheckCheck } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useSocket } from '../../context/SocketContext';
 import useAuth from '../../hooks/useAuth';
 import api from '../../services/api';
 import FeedbackModal from '../modals/FeedbackModal';
+import ActionDialog from '../modals/ActionDialog';
 
 export default function ChatBox({ peer, onClose, initialMode = 'chat_only', isInline = false }) {
   const shouldReduceMotion = useReducedMotion();
@@ -17,6 +19,10 @@ export default function ChatBox({ peer, onClose, initialMode = 'chat_only', isIn
   const messagesEndRef = useRef(null);
   const typingTimeoutRef = useRef(null);
   const [showFeedback, setShowFeedback] = useState(false);
+  const [blockDialogOpen, setBlockDialogOpen] = useState(false);
+  const [reportDialogOpen, setReportDialogOpen] = useState(false);
+  const [reportReason, setReportReason] = useState('');
+  const [reportError, setReportError] = useState('');
   const messagesExchanged = messages.length > 0;
   const hasConversation = Number.isInteger(Number(peer?.conversation_id)) && Number(peer?.conversation_id) > 0;
 
@@ -135,30 +141,33 @@ export default function ChatBox({ peer, onClose, initialMode = 'chat_only', isIn
   };
 
   const handleBlock = async () => {
-    if (!window.confirm("Are you sure you want to block this user? You will no longer receive messages from them.")) return;
     try {
       await api.post('/communication/block', { anonymous_id: peer.anonymous_id });
       setError('User Blocked');
+      setBlockDialogOpen(false);
       setTimeout(() => onClose(), 2000);
     } catch (err) {
       setError('Failed to block user');
+      setBlockDialogOpen(false);
     }
   };
 
   const handleReport = async () => {
-    const reason = window.prompt("Reason for reporting this user (at least 10 characters):");
-    if (!reason) return;
+    const reason = reportReason.trim();
     if (reason.trim().length < 10) {
-      setError('Please provide at least 10 characters describing the issue.');
-      setTimeout(() => setError(null), 4000);
+      setReportError('Please provide at least 10 characters describing the issue.');
       return;
     }
     try {
       await api.post('/communication/report', { anonymous_id: peer.anonymous_id, reason: reason.trim() });
       setError('Report submitted for faculty review.');
+      setReportDialogOpen(false);
+      setReportReason('');
+      setReportError('');
       setTimeout(() => setError(null), 4000);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to report user');
+      setReportError(err.response?.data?.message || 'Failed to report user');
       setTimeout(() => setError(null), 4000);
     }
   };
@@ -191,7 +200,7 @@ export default function ChatBox({ peer, onClose, initialMode = 'chat_only', isIn
       className={`flex flex-col overflow-hidden ${
         isInline
           ? 'relative w-full h-full min-w-0 flex-1 bg-slate-50 dark:bg-[#0d0d14]'
-          : 'fixed bottom-4 right-4 sm:bottom-6 sm:right-6 w-[360px] shadow-2xl z-50 h-[520px] rounded-2xl bg-slate-100 dark:bg-[#111118] border border-slate-200 dark:border-white/10'
+          : 'fixed bottom-3 left-3 right-3 z-50 h-[min(520px,calc(100dvh-1.5rem))] rounded-2xl border border-slate-200 bg-slate-100 shadow-2xl sm:bottom-6 sm:left-auto sm:right-6 sm:h-[520px] sm:w-[360px] dark:border-white/10 dark:bg-[#111118]'
       }`}
     >
       {/* Brand Header — sticky inside right container */}
@@ -214,7 +223,7 @@ export default function ChatBox({ peer, onClose, initialMode = 'chat_only', isIn
               <span className="w-2 h-2 rounded-full bg-eucalyptus-400 animate-pulse"></span>
             </div>
             {isTyping ? (
-              <p className="text-xs text-pink-500 dark:text-pink-400 font-bold tracking-wider animate-pulse">typing...</p>
+              <p className="animate-pulse text-xs font-bold tracking-wider text-eucalyptus-700 dark:text-eucalyptus-300">typing...</p>
             ) : (
               <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider truncate max-w-[220px]">
                 {[peer.department, peer.semester ? `Sem ${peer.semester}` : null].filter(Boolean).join(' · ') ||
@@ -225,14 +234,18 @@ export default function ChatBox({ peer, onClose, initialMode = 'chat_only', isIn
         </div>
         <div className="flex items-center space-x-1 text-slate-500 dark:text-slate-400">
           <button
-            onClick={handleReport}
+            onClick={() => {
+              setReportReason('');
+              setReportError('');
+              setReportDialogOpen(true);
+            }}
             title="Report User"
             className="hover:text-pink-500 dark:hover:text-white transition-colors p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-white/10"
           >
             <Flag className="w-4 h-4" />
           </button>
           <button
-            onClick={handleBlock}
+            onClick={() => setBlockDialogOpen(true)}
             title="Block User"
             className="hover:text-pink-500 dark:hover:text-white transition-colors p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-white/10"
           >
@@ -255,6 +268,38 @@ export default function ChatBox({ peer, onClose, initialMode = 'chat_only', isIn
         </div>
       </div>
 
+      <ActionDialog
+        isOpen={blockDialogOpen}
+        title="Block this peer"
+        description="You will no longer receive messages from this user."
+        confirmLabel="Block user"
+        cancelLabel="Cancel"
+        danger
+        onConfirm={handleBlock}
+        onCancel={() => setBlockDialogOpen(false)}
+      />
+      <ActionDialog
+        isOpen={reportDialogOpen}
+        title="Report this peer"
+        description="Submit a clear reason for faculty review."
+        confirmLabel="Submit report"
+        cancelLabel="Cancel"
+        danger
+        reasonLabel="Report reason"
+        reasonPlaceholder="Describe the issue in at least 10 characters..."
+        reasonValue={reportReason}
+        onReasonChange={(value) => {
+          setReportReason(value);
+          setReportError('');
+        }}
+        reasonError={reportError}
+        onConfirm={handleReport}
+        onCancel={() => {
+          setReportDialogOpen(false);
+          setReportReason('');
+          setReportError('');
+        }}
+      />
       <FeedbackModal
         isOpen={showFeedback}
         onClose={onClose}
@@ -344,3 +389,15 @@ export default function ChatBox({ peer, onClose, initialMode = 'chat_only', isIn
     </motion.div>
   );
 }
+
+ChatBox.propTypes = {
+  peer: PropTypes.shape({
+    anonymous_id: PropTypes.string,
+    conversation_id: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+    department: PropTypes.string,
+    semester: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+  }),
+  onClose: PropTypes.func.isRequired,
+  initialMode: PropTypes.string,
+  isInline: PropTypes.bool,
+};

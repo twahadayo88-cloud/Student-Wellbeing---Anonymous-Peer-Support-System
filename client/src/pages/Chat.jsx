@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { Megaphone, MessageSquare, Plus } from 'lucide-react';
@@ -13,7 +13,7 @@ import { useSocket } from '../context/SocketContext';
 export default function Chat() {
   const shouldReduceMotion = useReducedMotion();
   const { user } = useAuth();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const { socket } = useSocket();
   const [conversations, setConversations] = useState([]);
   const [announcements, setAnnouncements] = useState([]);
@@ -30,8 +30,12 @@ export default function Chat() {
   const [broadcastMsg, setBroadcastMsg] = useState('');
 
   const [isLoading, setIsLoading] = useState(true);
+  const [conversationsError, setConversationsError] = useState('');
+  const [announcementsError, setAnnouncementsError] = useState('');
   const [notification, setNotification] = useState(null);
   const [readAnnouncements, setReadAnnouncements] = useState([]);
+  const initialLoadRef = useRef(false);
+  const conversationsRequestRef = useRef(false);
 
   const isFaculty = user?.role === 'faculty' || user?.role === 'admin' || user?.role === 'super_admin';
 
@@ -50,23 +54,14 @@ export default function Chat() {
       setActiveTab('announcements');
       setActivePeer(null);
     }
-  }, [searchParams]);
+  }, [searchParams, activeTab]);
 
-  useEffect(() => {
-    fetchInitialData();
-    // Load local read state
-    const saved = localStorage.getItem(READ_KEY);
-    if (saved) {
-      try {
-        setReadAnnouncements(JSON.parse(saved));
-      } catch (e) {
-        setReadAnnouncements([]);
-      }
-    }
-  }, [user?.anonymous_id]);
-
-  const fetchInitialData = async () => {
+  const fetchInitialData = useCallback(async () => {
+    if (initialLoadRef.current) return;
+    initialLoadRef.current = true;
     setIsLoading(true);
+    setConversationsError('');
+    setAnnouncementsError('');
     try {
       // Fetch concurrently but handle failure independently so one doesn't break the other
       const [convRes, annRes] = await Promise.allSettled([
@@ -78,21 +73,41 @@ export default function Chat() {
         setConversations(convRes.value.data.data);
       } else if (convRes.status === 'rejected') {
         console.error('Failed to load conversations', convRes.reason);
+        setConversationsError('Could not load your conversations. Please retry.');
       }
 
       if (annRes.status === 'fulfilled' && annRes.value.data.success) {
         setAnnouncements(annRes.value.data.data);
       } else if (annRes.status === 'rejected') {
         console.error('Failed to load announcements', annRes.reason);
+        setAnnouncementsError('Could not load department broadcasts. Please retry.');
       }
     } catch (err) {
       console.error('Critical failure in initial data fetch', err);
+      setConversationsError('Could not load your conversations. Please retry.');
+      setAnnouncementsError('Could not load department broadcasts. Please retry.');
     } finally {
       setIsLoading(false);
+      initialLoadRef.current = false;
     }
-  };
+  }, []);
 
-  const fetchConversations = async () => {
+  useEffect(() => {
+    fetchInitialData();
+    const saved = localStorage.getItem(READ_KEY);
+    if (saved) {
+      try {
+        setReadAnnouncements(JSON.parse(saved));
+      } catch {
+        setReadAnnouncements([]);
+      }
+    }
+  }, [user?.anonymous_id, READ_KEY, fetchInitialData]);
+
+  const fetchConversations = useCallback(async () => {
+    if (conversationsRequestRef.current) return;
+    conversationsRequestRef.current = true;
+    setConversationsError('');
     try {
       const res = await api.get('/communication/conversations');
       if (res.data.success) {
@@ -100,8 +115,11 @@ export default function Chat() {
       }
     } catch (err) {
       console.error('Failed to load conversations', err);
+      setConversationsError('Could not refresh your conversations. Please retry.');
+    } finally {
+      conversationsRequestRef.current = false;
     }
-  };
+  }, []);
 
   useEffect(() => {
     if (!socket) return;
@@ -134,7 +152,7 @@ export default function Chat() {
       socket.off('system_broadcast', onBroadcast);
       socket.off('conversation:refresh', fetchConversations);
     };
-  }, [socket]);
+  }, [socket, fetchConversations]);
 
   const handleBroadcast = () => {
     if (!socket || !broadcastMsg.trim()) return;
@@ -217,19 +235,18 @@ export default function Chat() {
   return (
     <>
       <Sidebar />
-      <main className="ml-14 flex min-h-screen w-[calc(100%-3.5rem)] flex-1 overflow-y-auto overflow-x-hidden bg-[#F2EFE2] px-4 pb-4 pt-16 transition-colors dark:bg-[#1D2324] sm:ml-60 sm:w-[calc(100%-15rem)] sm:px-6 sm:pt-20">
-        <div className="max-w-5xl mx-auto w-full">
+      <main className="ml-14 flex min-h-screen w-[calc(100%-3.5rem)] flex-1 overflow-y-auto overflow-x-hidden bg-canvas px-3 pb-4 pt-16 transition-colors sm:ml-60 sm:w-[calc(100%-15rem)] sm:px-6 sm:pt-20">
+        <div className="mx-auto w-full max-w-6xl">
 
           {/* PAGE HEADER (standardized) */}
           <PageHeader
             tone="light"
             title="Chat Inbox"
             subtitle="Trust-Based Secure Dashboard"
-            myId={user?.anonymous_id}
           />
 
           {/* Bounded Main Chat Box */}
-          <div className="w-full h-[calc(100vh-190px)] min-h-[500px] bg-white dark:bg-[#111118] border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden flex shadow-2xl text-slate-900 dark:text-white transition-colors">
+          <div className="flex h-[calc(100dvh-180px)] min-h-[420px] w-full overflow-hidden rounded-2xl border border-eucalyptus-400/30 bg-[#FAF8F2]/95 text-surface-900 shadow-xl shadow-surface-900/10 transition-colors md:h-[calc(100vh-190px)] md:min-h-[500px] md:rounded-3xl dark:border-eucalyptus-400/15 dark:bg-surface-900/95 dark:text-surface-100">
 
         {/* Toast Notification */}
         <AnimatePresence>
@@ -251,7 +268,7 @@ export default function Chat() {
 
         {/* MIDDLE PANEL: List View (Hidden when Academic Board is active) */}
         {activeTab !== 'academic' && (
-        <div className="w-80 flex-shrink-0 h-full bg-slate-50 dark:bg-[#111118] border-r border-slate-200 dark:border-slate-800 flex flex-col min-w-0 overflow-hidden transition-colors">
+        <div className={`${activePeer || activeAnnouncement || isCreatingBroadcast || activeTab === 'academic' ? 'hidden md:flex' : 'flex'} h-full w-full min-w-0 flex-shrink-0 flex-col overflow-hidden border-r border-surface-200 bg-eucalyptus-50/40 transition-colors md:w-80 dark:border-surface-700 dark:bg-surface-800/40`}>
 
           {/* Chats Tab */}
           {activeTab === 'chats' && (
@@ -267,6 +284,17 @@ export default function Chat() {
                 {isLoading ? (
                   <div className="animate-pulse space-y-2 pt-2 px-2">
                     {[1,2,3,4].map(n => <div key={n} className="h-16 bg-slate-200/70 dark:bg-white/5 rounded-2xl" />)}
+                  </div>
+                ) : conversationsError ? (
+                  <div className="m-3 rounded-2xl border border-soot-300/40 bg-soot-100/70 p-4 text-center dark:border-soot-700/40 dark:bg-soot-500/10">
+                    <p className="text-xs font-semibold text-soot-800 dark:text-soot-200">{conversationsError}</p>
+                    <button
+                      type="button"
+                      onClick={fetchConversations}
+                      className="btn-secondary mt-3 min-h-10 px-4 py-2 text-xs"
+                    >
+                      Retry
+                    </button>
                   </div>
                 ) : conversations.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
@@ -413,7 +441,18 @@ export default function Chat() {
                   </button>
                 ))}
 
-                {!isLoading && announcements.length === 0 && (
+                {announcementsError ? (
+                  <div className="m-3 rounded-2xl border border-soot-300/40 bg-soot-100/70 p-4 text-center dark:border-soot-700/40 dark:bg-soot-500/10">
+                    <p className="text-xs font-semibold text-soot-800 dark:text-soot-200">{announcementsError}</p>
+                    <button
+                      type="button"
+                      onClick={fetchInitialData}
+                      className="btn-secondary mt-3 min-h-10 px-4 py-2 text-xs"
+                    >
+                      Retry
+                    </button>
+                  </div>
+                ) : !isLoading && announcements.length === 0 && (
                    <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
                     <div className="w-12 h-12 bg-slate-100 dark:bg-white/5 rounded-2xl flex items-center justify-center mb-3 border border-slate-200 dark:border-white/5">
                       <Megaphone className="w-6 h-6 text-primary-500/80 dark:text-primary-300" />
@@ -429,7 +468,7 @@ export default function Chat() {
         )}
 
         {/* RIGHT PANEL: Main Content Area */}
-        <div className={`flex-1 min-w-0 h-full relative overflow-hidden ${activeTab === 'academic' ? 'bg-slate-50 dark:bg-[#09090e] overflow-y-auto' : 'bg-slate-50 dark:bg-[#0d0d14] transition-colors'}`}>
+        <div className={`${activePeer || activeAnnouncement || isCreatingBroadcast || activeTab === 'academic' ? 'flex' : 'hidden md:flex'} relative h-full min-w-0 flex-1 overflow-hidden ${activeTab === 'academic' ? 'bg-slate-50 dark:bg-[#09090e] overflow-y-auto' : 'bg-slate-50 dark:bg-[#0d0d14] transition-colors'}`}>
 
           {/* SCENARIO 0: Academic Board (Full Width) */}
           {activeTab === 'academic' ? (
@@ -522,6 +561,13 @@ export default function Chat() {
           ) : activePeer ? (
              /* SCENARIO 3: Active Chat */
              <div className="w-full h-full flex flex-col">
+               <button
+                 type="button"
+                 onClick={() => setActivePeer(null)}
+                 className="md:hidden min-h-11 border-b border-surface-200 bg-white/90 px-4 py-2 text-left text-sm font-bold text-surface-700 dark:border-surface-700 dark:bg-surface-900 dark:text-surface-200"
+               >
+                 ← Back to conversations
+               </button>
                 <div className="flex items-center justify-between gap-2 border-b border-slate-200 dark:border-white/10 bg-white/80 dark:bg-[#111118]/90 px-4 py-2">
                   <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Chat Mode</span>
                   <div className="flex items-center gap-1.5">

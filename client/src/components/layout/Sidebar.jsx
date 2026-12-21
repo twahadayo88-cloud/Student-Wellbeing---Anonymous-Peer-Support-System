@@ -54,12 +54,17 @@ export default function Sidebar({ incomingCount = 0 }) {
       (query ? location.search === `?${query}` : !location.search);
   };
 
-  const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
+  const isDepartmentAdmin = user?.role === 'department_admin';
+  const isAdmin = user?.role === 'admin' || user?.role === 'super_admin' || isDepartmentAdmin;
   const isFaculty = user?.role === 'faculty';
   const identityId = liveStats.myId || user?.anonymous_id;
   const badgeTier = liveStats.badgeTier || user?.badge_tier;
 
-  const links = isAdmin
+  const links = isDepartmentAdmin
+    ? [
+        { to: '/admin', label: 'Department Admin', icon: ShieldIcon },
+      ]
+    : isAdmin
     ? [
         { to: '/admin', label: 'Admin Panel', icon: ShieldIcon },
         { to: '/complaint-review', label: 'Escalated', icon: AlertIcon },
@@ -191,7 +196,7 @@ export default function Sidebar({ incomingCount = 0 }) {
         initial={shouldReduceMotion ? false : { opacity: 0, y: -4 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: shouldReduceMotion ? 0 : 0.16, ease: 'easeOut' }}
-        className="fixed left-14 right-0 top-0 z-30 flex h-14 items-center justify-end gap-2 border-b border-[#98AA9D]/25 bg-[#F2EFE2]/95 px-4 shadow-sm backdrop-blur-xl dark:border-[#98AA9D]/20 dark:bg-[#1D2324]/95 sm:left-60"
+        className="fixed left-14 right-0 top-0 z-30 flex h-14 items-center justify-end gap-2 border-b border-[#4F6056]/70 bg-[#1D2324]/95 px-4 text-[#F2EFE2] shadow-lg shadow-black/20 backdrop-blur-xl sm:left-60"
       >
         <NotificationBell />
         <button
@@ -199,7 +204,7 @@ export default function Sidebar({ incomingCount = 0 }) {
           onClick={toggleTheme}
           aria-label={`Switch to ${isDark ? 'light' : 'dark'} mode`}
           title={`Switch to ${isDark ? 'light' : 'dark'} mode`}
-          className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#98AA9D]/35 bg-white/70 text-[#4F6056] transition-colors hover:bg-[#98AA9D]/20 hover:text-[#1D2324] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#697C70] dark:bg-[#2D3536] dark:text-[#B3C9D6] dark:hover:bg-[#4F6056] dark:hover:text-white"
+          className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#4F6056]/70 bg-[#2D3536] text-[#B3C9D6] transition-colors hover:border-[#98AA9D]/60 hover:bg-[#4F6056] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#98AA9D]"
         >
           {isDark ? <Sun size={16} /> : <Moon size={16} />}
         </button>

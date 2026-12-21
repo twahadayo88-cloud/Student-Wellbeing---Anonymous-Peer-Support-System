@@ -8,10 +8,9 @@ import { ShieldCheck } from 'lucide-react';
  * Props:
  *  - title: main heading text (node)
  *  - subtitle: optional small text under the title
- *  - myId: live anonymous_id of the logged-in user (renders "MY ID" badge)
  *  - actions: optional right-side control nodes (buttons, toggles...)
  */
-export default function PageHeader({ title, subtitle, myId, actions, tone = 'light' }) {
+export default function PageHeader({ title, subtitle, actions, tone = 'light' }) {
   const isDark = tone === 'dark';
   return (
     <header className="mb-6 flex flex-col gap-3 pt-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
@@ -28,11 +27,6 @@ export default function PageHeader({ title, subtitle, myId, actions, tone = 'lig
       {/* Right Controls */}
       <div className="flex min-w-0 flex-wrap items-center gap-2 sm:flex-shrink-0 sm:justify-end">
         {actions}
-        {myId && (
-          <span className="max-w-full break-all rounded-xl border border-primary-700/40 bg-slate-900 px-3.5 py-1.5 font-mono text-xs text-primary-300 shadow-md sm:whitespace-nowrap">
-            MY ID: {myId}
-          </span>
-        )}
       </div>
     </header>
   );
