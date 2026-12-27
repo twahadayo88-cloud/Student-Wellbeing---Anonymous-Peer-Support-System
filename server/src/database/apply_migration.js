@@ -15,6 +15,29 @@ const REQUIRED_TABLES = [
   'badge_tiers', 'monthly_leaderboard'
 ];
 
+async function ensureNullableUserForeignKey(connection, tableName, columnName, constraintName) {
+  const [foreignKeys] = await connection.query(
+    `SELECT CONSTRAINT_NAME
+     FROM information_schema.KEY_COLUMN_USAGE
+     WHERE TABLE_SCHEMA = DATABASE()
+       AND TABLE_NAME = ?
+       AND COLUMN_NAME = ?
+       AND REFERENCED_TABLE_NAME = 'users'`,
+    [tableName, columnName]
+  );
+  for (const foreignKey of foreignKeys) {
+    await connection.query(
+      `ALTER TABLE \`${tableName}\` DROP FOREIGN KEY \`${foreignKey.CONSTRAINT_NAME}\``
+    );
+  }
+  await connection.query(`ALTER TABLE \`${tableName}\` MODIFY COLUMN \`${columnName}\` INT NULL`);
+  await connection.query(
+    `ALTER TABLE \`${tableName}\`
+     ADD CONSTRAINT \`${constraintName}\`
+     FOREIGN KEY (\`${columnName}\`) REFERENCES users(id) ON DELETE SET NULL`
+  );
+}
+
 async function backupDatabase(connection) {
   const backupsDir = path.join(__dirname, '../../backups');
   if (!fs.existsSync(backupsDir)) {
@@ -256,7 +279,7 @@ async function applyMigrations() {
     await connection.query(`
       CREATE TABLE IF NOT EXISTS reports (
         id INT AUTO_INCREMENT PRIMARY KEY,
-        reporter_id INT NOT NULL,
+        reporter_id INT NULL,
         reported_id INT NULL,
         reason TEXT NULL,
         evidence_ref VARCHAR(255) NULL,
@@ -269,7 +292,7 @@ async function applyMigrations() {
         faculty_note TEXT NULL,
         resolved_at DATETIME NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (reporter_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (reporter_id) REFERENCES users(id) ON DELETE SET NULL,
         FOREIGN KEY (reported_id) REFERENCES users(id) ON DELETE SET NULL,
         FOREIGN KEY (assigned_to) REFERENCES users(id) ON DELETE SET NULL,
         INDEX idx_reports_assigned_level (assigned_to, level, status),
@@ -527,14 +550,17 @@ async function applyMigrations() {
     await connection.query(`
       CREATE TABLE IF NOT EXISTS violation_history (
         id INT AUTO_INCREMENT PRIMARY KEY,
-        user_id INT NOT NULL,
+        user_id INT NULL,
         violation_type VARCHAR(100) NOT NULL,
         severity ENUM('LOW', 'MEDIUM', 'HIGH') DEFAULT 'LOW',
         message_link INT NULL,
         source_key VARCHAR(191) NULL,
+        action_taken ENUM('WARNING','REMOVAL','SUSPENSION','IDENTITY_REVEAL') NULL,
+        reviewed_by INT NULL,
+        justification TEXT NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         UNIQUE KEY uniq_violation_history_source_key (source_key),
-        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
     `);
 
@@ -546,6 +572,15 @@ async function applyMigrations() {
     if (!violationColNames.includes('source_key')) {
       await connection.query('ALTER TABLE violation_history ADD COLUMN source_key VARCHAR(191) NULL');
     }
+    if (!violationColNames.includes('action_taken')) {
+      await connection.query("ALTER TABLE violation_history ADD COLUMN action_taken ENUM('WARNING','REMOVAL','SUSPENSION','IDENTITY_REVEAL') NULL");
+    }
+    if (!violationColNames.includes('reviewed_by')) {
+      await connection.query('ALTER TABLE violation_history ADD COLUMN reviewed_by INT NULL');
+    }
+    if (!violationColNames.includes('justification')) {
+      await connection.query('ALTER TABLE violation_history ADD COLUMN justification TEXT NULL');
+    }
     const [violationIndexes] = await connection.query('SHOW INDEX FROM violation_history');
     if (!violationIndexes.some(index => index.Key_name === 'uniq_violation_history_source_key')) {
       await connection.query('ALTER TABLE violation_history ADD UNIQUE KEY uniq_violation_history_source_key (source_key)');
@@ -555,7 +590,7 @@ async function applyMigrations() {
     await connection.query(`
       CREATE TABLE IF NOT EXISTS escalation_records (
         id INT AUTO_INCREMENT PRIMARY KEY,
-        user_id INT NOT NULL,
+        user_id INT NULL,
         anonymous_id VARCHAR(50) NULL,
         level VARCHAR(50) NOT NULL,
         reason TEXT NOT NULL,
@@ -563,7 +598,7 @@ async function applyMigrations() {
         actioned_by INT NULL,
         secondary_approval_by INT NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
         FOREIGN KEY (actioned_by) REFERENCES users(id) ON DELETE SET NULL,
         FOREIGN KEY (secondary_approval_by) REFERENCES users(id) ON DELETE SET NULL
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -712,6 +747,34 @@ async function applyMigrations() {
       console.log('⚙️ Patching `chat_messages` table... Adding `expires_at` column');
       await connection.query('ALTER TABLE chat_messages ADD COLUMN expires_at DATETIME NULL');
     }
+    if (!msgColNames.includes('is_deleted')) {
+      await connection.query('ALTER TABLE chat_messages ADD COLUMN is_deleted BOOLEAN DEFAULT FALSE');
+    }
+    if (!msgColNames.includes('delivered_at')) {
+      await connection.query('ALTER TABLE chat_messages ADD COLUMN delivered_at DATETIME NULL');
+    }
+
+    await ensureNullableUserForeignKey(
+      connection, 'chat_messages', 'sender_id', 'chat_messages_ibfk_1'
+    );
+    await ensureNullableUserForeignKey(
+      connection, 'chat_messages', 'receiver_id', 'chat_messages_ibfk_2'
+    );
+    await ensureNullableUserForeignKey(
+      connection, 'reports', 'reporter_id', 'reports_ibfk_1'
+    );
+    await ensureNullableUserForeignKey(
+      connection, 'reports', 'reported_id', 'reports_ibfk_2'
+    );
+    await ensureNullableUserForeignKey(
+      connection, 'moderation_queue', 'user_id', 'moderation_queue_ibfk_1'
+    );
+    await ensureNullableUserForeignKey(
+      connection, 'escalation_records', 'user_id', 'escalation_records_ibfk_1'
+    );
+    await ensureNullableUserForeignKey(
+      connection, 'violation_history', 'user_id', 'violation_history_ibfk_1'
+    );
 
     // ─── PATCH: Make blacklisted_tokens.token TEXT NULL ───
     await connection.query('ALTER TABLE blacklisted_tokens MODIFY COLUMN token TEXT NULL');

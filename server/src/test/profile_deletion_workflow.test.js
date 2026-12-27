@@ -6,6 +6,20 @@ process.env.DB_USER = process.env.DB_USER || 'root';
 process.env.DB_NAME = process.env.DB_NAME || 'peerbridge';
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret';
 
+const loggerModuleId = require.resolve('../utils/logger');
+require.cache[loggerModuleId] = {
+  id: loggerModuleId,
+  filename: loggerModuleId,
+  loaded: true,
+  exports: {
+    info() {},
+    warn() {},
+    error() {},
+    debug() {},
+    audit() {},
+  },
+};
+
 const dbConfig = require('../config/db.config');
 dbConfig.query = async sql => {
   const normalized = sql.replace(/\s+/g, ' ').trim();
@@ -62,4 +76,18 @@ test('deletion cancellation clears both user and profile deadlines transactional
 
   assert.ok(calls.some(call => call.sql.startsWith('UPDATE users SET deletion_scheduled_at = NULL')));
   assert.ok(calls.some(call => call.sql.startsWith('UPDATE profiles SET deletion_scheduled_at')));
+});
+
+test('repeated deletion scheduling preserves the first 72-hour deadline', async () => {
+  calls.length = 0;
+  await profileService.deleteUserAccount(7);
+  await profileService.deleteUserAccount(7);
+
+  const schedulingCalls = calls.filter(call =>
+    call.sql.startsWith('UPDATE users SET deletion_scheduled_at = COALESCE')
+  );
+  assert.equal(schedulingCalls.length, 2);
+  assert.ok(schedulingCalls.every(call =>
+    call.sql.includes('DATE_ADD(NOW(), INTERVAL 72 HOUR)')
+  ));
 });

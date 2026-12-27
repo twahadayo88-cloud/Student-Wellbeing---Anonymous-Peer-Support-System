@@ -234,7 +234,7 @@ CREATE TABLE `daily_post_tracker` (
 DROP TABLE IF EXISTS `escalation_records`;
 CREATE TABLE `escalation_records` (
   `id` int NOT NULL AUTO_INCREMENT,
-  `user_id` int NOT NULL,
+  `user_id` int DEFAULT NULL,
   `anonymous_id` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `level` enum('warning','removal','suspension','identity_reveal') COLLATE utf8mb4_unicode_ci NOT NULL,
   `reason` text COLLATE utf8mb4_unicode_ci,
@@ -244,7 +244,7 @@ CREATE TABLE `escalation_records` (
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `user_id` (`user_id`),
-  CONSTRAINT `escalation_records_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+  CONSTRAINT `escalation_records_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `feedback`;
@@ -794,7 +794,7 @@ CREATE TABLE `users` (
 DROP TABLE IF EXISTS `violation_history`;
 CREATE TABLE `violation_history` (
   `id` int NOT NULL AUTO_INCREMENT,
-  `user_id` int NOT NULL,
+  `user_id` int DEFAULT NULL,
   `violation_type` varchar(100) DEFAULT NULL,
   `severity` enum('LOW','MEDIUM','HIGH') DEFAULT NULL,
   `message_link` int DEFAULT NULL,
@@ -806,7 +806,7 @@ CREATE TABLE `violation_history` (
   PRIMARY KEY (`id`),
   KEY `user_id` (`user_id`),
   UNIQUE KEY `uniq_violation_history_source_key` (`source_key`),
-  CONSTRAINT `violation_history_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+  CONSTRAINT `violation_history_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 SET FOREIGN_KEY_CHECKS=1;

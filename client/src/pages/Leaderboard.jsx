@@ -12,6 +12,7 @@ import useAuth from '../hooks/useAuth';
 const Leaderboard = () => {
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
+  const isStudent = user?.role === 'student';
   const [leaderboard, setLeaderboard] = useState([]);
   const [selectedMonth, setSelectedMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [displayedMonth, setDisplayedMonth] = useState(() => new Date().toISOString().slice(0, 7));
@@ -19,8 +20,11 @@ const Leaderboard = () => {
   const [error, setError] = useState('');
   const [selectedDept, setSelectedDept] = useState('All');
   const [searchTerm, setSearchTerm] = useState('');
+  const [departmentOptions, setDepartmentOptions] = useState(['All']);
 
-  const departments = ['All', ...new Set(leaderboard.map(item => item.department).filter(Boolean))];
+  // Keep the department list stable while a department filter is active; the
+  // filtered response only contains that department.
+  const departments = departmentOptions;
 
   useEffect(() => {
     let cancelled = false;
@@ -28,10 +32,16 @@ const Leaderboard = () => {
       try {
         setLoading(true);
         setError('');
-        const response = await api.get('/trust/leaderboard', { params: { month: selectedMonth } });
+        const params = { month: selectedMonth };
+        if (!isStudent && selectedDept !== 'All') params.department = selectedDept;
+        const response = await api.get('/trust/leaderboard', { params });
+        const rows = response.data.data || [];
         if (!cancelled) {
-          setLeaderboard(response.data.data || []);
+          setLeaderboard(rows);
           setDisplayedMonth(response.data.period || selectedMonth);
+          if (!isStudent && selectedDept === 'All') {
+            setDepartmentOptions(['All', ...new Set(rows.map(item => item.department).filter(Boolean))]);
+          }
         }
       } catch (error) {
         console.error('Failed to fetch leaderboard:', error);
@@ -45,12 +55,23 @@ const Leaderboard = () => {
     };
     fetchLeaderboard();
     return () => { cancelled = true; };
-  }, [selectedMonth]);
+  }, [isStudent, selectedMonth, selectedDept]);
 
   const filteredLeaderboard = leaderboard.filter(item =>
-    (selectedDept === 'All' || item.department === selectedDept) &&
     (item.anonymous_id || '').toLowerCase().includes(searchTerm.toLowerCase())
   );
+
+  // Server already orders rows and assigns a consistent rank_position; search
+  // only narrows the visible list, so ranks stay unchanged while searching.
+  const rankShown = (item) => (item.rank_position ?? '-');
+  const formatTrust = (item) => (item.trust_score === null || item.trust_score === undefined ? '—' : Number(item.trust_score));
+  const formatRating = (item) => {
+    const count = Number(item.rating_count || 0);
+    const rating = Number(item.avg_rating || 0);
+    if (count === 0 && rating === 0) return '—';
+    return `★ ${rating.toFixed(1)}`;
+  };
+  const topThree = filteredLeaderboard.slice(0, 3);
 
   const getRankIcon = (rank) => {
     if (rank === 1) return <Medal className="text-mist-600 drop-shadow" size={22} />;
@@ -97,18 +118,20 @@ const Leaderboard = () => {
                       aria-label="Leaderboard month"
                     />
                   </label>
-                  <div className="relative">
-                    <Filter className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                    <select
-                      value={selectedDept}
-                      onChange={(e) => setSelectedDept(e.target.value)}
-                      className="input-field pl-9 py-2 text-xs appearance-none cursor-pointer"
-                    >
-                      {departments.map(dept => (
-                        <option key={dept} value={dept}>{dept}</option>
-                      ))}
-                    </select>
-                  </div>
+                  {!isStudent && (
+                    <div className="relative">
+                      <Filter className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
+                      <select
+                        value={selectedDept}
+                        onChange={(e) => setSelectedDept(e.target.value)}
+                        className="input-field pl-9 py-2 text-xs appearance-none cursor-pointer"
+                      >
+                        {departments.map(dept => (
+                          <option key={dept} value={dept}>{dept}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
 
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
@@ -125,11 +148,10 @@ const Leaderboard = () => {
             />
 
             {/* Top 3 Spotlight Cards */}
-            {!loading && filteredLeaderboard.length >= 3 && searchTerm === '' && (
+            {!loading && topThree.length > 0 && searchTerm === '' && (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-10 items-end">
-                {[2, 1, 3].map((rank) => {
-                  const item = filteredLeaderboard.find(i => i.rank_position === rank);
-                  if (!item) return null;
+                {topThree.map((item) => {
+                  const rank = item.rank_position;
                   return (
                     <motion.div
                       key={item.id || item.anonymous_id}
@@ -154,17 +176,23 @@ const Leaderboard = () => {
                       <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white mb-0.5 truncate font-mono">
                         @{item.anonymous_id}
                       </h3>
-                      <p className="text-slate-400 text-xs mb-3 font-medium">{item.department || 'General'}</p>
+                      <p className="text-slate-400 text-xs mb-3 font-medium">{item.department}</p>
                       <div className="flex flex-col items-center gap-2">
                         <BadgeDisplay tier={item.badge_tier || 'bronze'} size="sm" />
-                        <div className="grid grid-cols-2 gap-3 w-full mt-3 pt-3 border-t border-slate-200/40 dark:border-white/5">
+                        <div className="grid grid-cols-3 gap-3 w-full mt-3 pt-3 border-t border-slate-200/40 dark:border-white/5">
+                          <div>
+                            <p className="text-xs text-slate-400 uppercase tracking-wider font-semibold">Trust</p>
+                            <p className="text-base font-extrabold text-slate-900 dark:text-white font-mono">
+                              {formatTrust(item)}
+                            </p>
+                          </div>
                           <div>
                             <p className="text-xs text-slate-400 uppercase tracking-wider font-semibold">Helped</p>
                             <p className="text-base font-extrabold text-slate-900 dark:text-white font-mono">{item.help_count}</p>
                           </div>
                           <div>
                             <p className="text-xs text-slate-400 uppercase tracking-wider font-semibold">Rating</p>
-                            <p className="text-base font-extrabold text-mist-600 dark:text-mist-300 font-mono">★ {parseFloat(item.avg_rating).toFixed(1)}</p>
+                            <p className="text-base font-extrabold text-mist-600 dark:text-mist-300 font-mono">{formatRating(item)}</p>
                           </div>
                         </div>
                       </div>
@@ -180,9 +208,10 @@ const Leaderboard = () => {
               {/* Table Header */}
               <div className="grid min-w-[640px] grid-cols-12 gap-2 px-3 py-3 border-b border-slate-200/80 dark:border-white/5 text-slate-400 text-xs font-bold uppercase tracking-wider bg-slate-100/50 dark:bg-white/[0.02]">
                 <div className="col-span-1 text-center">Rank</div>
-                <div className="col-span-4">Peer Helper</div>
-                <div className="col-span-3">Department</div>
+                <div className="col-span-3">Peer Helper</div>
+                <div className="col-span-2">Department</div>
                 <div className="col-span-2 text-center">Badge</div>
+                <div className="col-span-1 text-center">Trust</div>
                 <div className="col-span-1 text-center">Helped</div>
                 <div className="col-span-1 text-right">Rating</div>
               </div>
@@ -193,12 +222,13 @@ const Leaderboard = () => {
                     {[1, 2, 3, 4, 5].map(n => (
                       <div key={n} className="grid min-w-[640px] grid-cols-12 gap-2 px-3 py-3 animate-pulse">
                         <div className="col-span-1 flex justify-center"><div className="w-5 h-5 bg-slate-200 dark:bg-white/10 rounded-full" /></div>
-                        <div className="col-span-4 flex items-center gap-3">
+                        <div className="col-span-3 flex items-center gap-3">
                           <div className="w-8 h-8 bg-slate-200 dark:bg-white/10 rounded-xl" />
                           <div className="h-4 bg-slate-200 dark:bg-white/10 rounded w-28" />
                         </div>
-                        <div className="col-span-3"><div className="h-4 bg-slate-200 dark:bg-white/10 rounded w-20" /></div>
+                        <div className="col-span-2"><div className="h-4 bg-slate-200 dark:bg-white/10 rounded w-20" /></div>
                         <div className="col-span-2 flex justify-center"><div className="w-16 h-6 bg-slate-200 dark:bg-white/10 rounded-full" /></div>
+                        <div className="col-span-1 flex justify-center"><div className="h-4 bg-slate-200 dark:bg-white/10 rounded w-6" /></div>
                         <div className="col-span-1 flex justify-center"><div className="h-4 bg-slate-200 dark:bg-white/10 rounded w-6" /></div>
                         <div className="col-span-1 flex justify-end"><div className="h-4 bg-slate-200 dark:bg-white/10 rounded w-8" /></div>
                       </div>
@@ -224,9 +254,9 @@ const Leaderboard = () => {
                       }`}
                     >
                       <div className="col-span-1 flex justify-center">
-                        {getRankIcon(item.rank_position)}
+                        {getRankIcon(rankShown(item))}
                       </div>
-                      <div className="col-span-4 flex items-center gap-3">
+                      <div className="col-span-3 flex items-center gap-3">
                         <div className="w-8 h-8 rounded-xl bg-pink-500/10 border border-pink-500/20 overflow-hidden flex items-center justify-center shrink-0">
                           <img
                             src={getDicebear(item.anonymous_id)}
@@ -239,17 +269,20 @@ const Leaderboard = () => {
                           @{item.anonymous_id}
                         </span>
                       </div>
-                      <div className="col-span-3 text-xs text-slate-500 dark:text-slate-400 truncate font-medium">
-                        {item.department || 'General'}
+                      <div className="col-span-2 text-xs text-slate-500 dark:text-slate-400 truncate font-medium">
+                        {item.department}
                       </div>
                       <div className="col-span-2 flex justify-center">
                         <BadgeDisplay tier={item.badge_tier || 'bronze'} showLabel={false} size="sm" />
+                      </div>
+                      <div className="col-span-1 text-center font-extrabold text-slate-800 dark:text-white text-xs font-mono">
+                        {formatTrust(item)}
                       </div>
                       <div className="col-span-1 text-center font-bold text-slate-800 dark:text-white text-xs font-mono">
                         {item.help_count}
                       </div>
                       <div className="col-span-1 text-right font-extrabold text-mist-600 dark:text-mist-300 text-xs font-mono">
-                        ★ {parseFloat(item.avg_rating).toFixed(1)}
+                        {formatRating(item)}
                       </div>
                     </motion.div>
                   ))

@@ -159,65 +159,222 @@ class TrustService {
   }
 
   getBadgeTier(score) {
+    if (score === null || score === undefined) return null;
     if (score >= 80) return 'platinum';
     if (score >= 60) return 'gold';
     if (score >= 40) return 'silver';
     return 'bronze';
   }
 
-  async updateMonthlyLeaderboard() {
-    const monthYear = new Date().toISOString().slice(0, 7); // YYYY-MM
+  /**
+   * Canonical department names used for filtering and display. Stored
+   * department values are free-text, so the same department can appear as
+   * "Computer Science", "computer science", "COMPUTER SCIENCE" or "CS".
+   * Normalisation is presentation/filtering only; stored rows are never rewritten
+   * and unknown department values are kept as stored (trimmed).
+   */
+  normalizeDepartment(rawDepartment) {
+    const trimmed = typeof rawDepartment === 'string' ? rawDepartment.trim().replace(/\s+/g, ' ') : '';
+    if (!trimmed) return 'Unassigned';
+    const key = trimmed.toLowerCase();
+    const canonical = {
+      'computer science': 'Computer Science',
+      'cs': 'Computer Science',
+      'electrical engineering': 'Electrical Engineering',
+      'psychology': 'Psychology',
+      'student affairs': 'Student Affairs',
+    };
+    return canonical[key] || trimmed;
+  }
 
-    const [helpers] = await query(`
-      SELECT 
-        u.id as user_id,
+  /** Trust score persisted on the profile, or null when it has never been set. */
+  persistedTrustScore(value) {
+    if (value === null || value === undefined || value === '') return null;
+    const score = Number(value);
+    return Number.isFinite(score) ? score : null;
+  }
+
+  /**
+   * Build the aggregate student query for a month.
+   *
+   * Completed help is counted from academic_requests rows that reached a
+   * terminal state (`resolved` or `closed` with a resolution timestamp); the
+   * only completed request in the live data is stored as `closed` even though
+   * it has `resolved_at`. Ratings come from both feedback tables that record
+   * helper ratings: `helper_feedback` (academic request resolution) and
+   * `feedback` (accepted chat sessions). Only rows belonging to the requested
+   * month are included.
+   */
+  buildLeaderboardAggregateQuery(monthYear, department) {
+    const canonicalDept = department ? this.normalizeDepartment(department) : null;
+    const normalizedDeptSql = `
+      CASE
+        WHEN p.department IS NULL OR TRIM(p.department) = '' THEN 'Unassigned'
+        WHEN LOWER(TRIM(p.department)) IN ('computer science', 'cs') THEN 'Computer Science'
+        WHEN LOWER(TRIM(p.department)) = 'electrical engineering' THEN 'Electrical Engineering'
+        WHEN LOWER(TRIM(p.department)) = 'psychology' THEN 'Psychology'
+        WHEN LOWER(TRIM(p.department)) = 'student affairs' THEN 'Student Affairs'
+        ELSE TRIM(p.department)
+      END
+    `;
+    const departmentFilter = canonicalDept ? ` AND (${normalizedDeptSql}) = ?` : '';
+
+    const sql = `
+      SELECT
+        u.id AS user_id,
+        p.id AS profile_id,
         p.anonymous_id,
-        COALESCE(p.department, 'Unassigned') AS department,
+        (${normalizedDeptSql}) AS department,
         p.trust_score,
-        COUNT(ar.id) as help_count,
-        COALESCE(AVG(f.rating), 0) as avg_rating
+        (
+          SELECT COUNT(*)
+          FROM academic_requests ar
+          WHERE ar.matched_helper_id = u.id
+            AND ar.status IN ('resolved', 'closed')
+            AND ar.resolved_at IS NOT NULL
+            AND DATE_FORMAT(ar.resolved_at, '%Y-%m') = ?
+        ) AS help_count,
+        (
+          SELECT AVG(r.rating) FROM (
+            SELECT hf.helper_user_id AS uid, hf.rating, hf.created_at
+            FROM helper_feedback hf
+            UNION ALL
+            SELECT f.to_user AS uid, f.rating, f.created_at
+            FROM feedback f
+          ) r
+          WHERE r.uid = u.id
+            AND r.rating IS NOT NULL
+            AND DATE_FORMAT(r.created_at, '%Y-%m') = ?
+        ) AS avg_rating,
+        (
+          SELECT COUNT(*) FROM (
+            SELECT hf.helper_user_id AS uid, hf.rating, hf.created_at
+            FROM helper_feedback hf
+            UNION ALL
+            SELECT f.to_user AS uid, f.rating, f.created_at
+            FROM feedback f
+          ) r
+          WHERE r.uid = u.id
+            AND r.rating IS NOT NULL
+            AND DATE_FORMAT(r.created_at, '%Y-%m') = ?
+        ) AS rating_count
       FROM users u
       JOIN profiles p ON u.id = p.user_id
-      LEFT JOIN academic_requests ar ON ar.matched_helper_id = u.id
-        AND ar.status = 'resolved'
-        AND DATE_FORMAT(ar.resolved_at, '%Y-%m') = ?
-      LEFT JOIN feedback f ON f.to_user = u.id
-        AND DATE_FORMAT(f.created_at, '%Y-%m') = ?
       WHERE u.role = 'student'
+        AND (u.is_deleted = 0 OR u.is_deleted IS NULL)
         AND (u.deletion_scheduled_at IS NULL OR u.deletion_scheduled_at > NOW())
-      GROUP BY u.id, p.anonymous_id, p.department, p.trust_score
-      HAVING help_count > 0
-      ORDER BY p.department, help_count DESC, avg_rating DESC
-    `, [monthYear, monthYear]);
+        ${departmentFilter}
+      ORDER BY trust_score DESC, help_count DESC, avg_rating DESC, p.anonymous_id ASC
+    `;
+    const params = [monthYear, monthYear, monthYear];
+    if (canonicalDept) params.push(canonicalDept);
+    return { sql, params };
+  }
 
-    let currentDept = null;
-    let rank = 0;
-
-    for (const helper of helpers) {
-      if (helper.department !== currentDept) {
-        currentDept = helper.department;
-        rank = 0;
+  /**
+   * One leaderboard row per eligible student. Two users currently have duplicate
+   * `profiles` rows; the row with a department, then the lowest profile id, wins.
+   */
+  dedupeEligibleStudents(rows) {
+    const chosen = new Map();
+    for (const row of rows) {
+      const key = row.user_id !== undefined ? `u:${row.user_id}` : `a:${row.anonymous_id}`;
+      const current = chosen.get(key);
+      if (!current) {
+        chosen.set(key, row);
+        continue;
       }
-      rank++;
+      const currentHasDept = current.department && current.department !== 'Unassigned';
+      const rowHasDept = row.department && row.department !== 'Unassigned';
+      if (rowHasDept && !currentHasDept) {
+        chosen.set(key, row);
+      } else if (rowHasDept === currentHasDept
+        && Number(row.profile_id ?? Number.MAX_SAFE_INTEGER) < Number(current.profile_id ?? Number.MAX_SAFE_INTEGER)) {
+        chosen.set(key, row);
+      }
+    }
+    return [...chosen.values()];
+  }
+
+  async updateMonthlyLeaderboard(monthYear = new Date().toISOString().slice(0, 7)) {
+    const { sql, params } = this.buildLeaderboardAggregateQuery(monthYear, null);
+    const [rawStudents] = await query(sql, params);
+    const students = this.dedupeEligibleStudents(rawStudents);
+
+    let rank = 0;
+    let position = 0;
+    let previousScore = null;
+
+    for (const student of students) {
+      position++;
+      const score = this.persistedTrustScore(student.trust_score);
+      if (previousScore === null || score !== previousScore) {
+        rank = position;
+        previousScore = score;
+      }
 
       await query(`
         INSERT INTO monthly_leaderboard
           (user_id, anonymous_id, department, month_year, help_count, avg_rating, trust_score, rank_position)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         ON DUPLICATE KEY UPDATE
+          anonymous_id = VALUES(anonymous_id),
+          department = VALUES(department),
           help_count = VALUES(help_count),
           avg_rating = VALUES(avg_rating),
           trust_score = VALUES(trust_score),
           rank_position = VALUES(rank_position)
-      `, [helper.user_id, helper.anonymous_id, helper.department,
-          monthYear, helper.help_count, helper.avg_rating,
-          helper.trust_score, rank]);
+      `, [student.user_id, student.anonymous_id, student.department,
+          monthYear, student.help_count, student.avg_rating ?? 0,
+          score, rank]);
     }
 
     const io = getIO();
     if (io) {
       io.emit('leaderboard:updated', { month_year: monthYear });
     }
+  }
+
+  /**
+   * Normalise stored/live rows into public rows with a single consistent
+   * competition rank (equal scores share a rank; the next rank skips).
+   */
+  formatLeaderboardRows(rows) {
+    const ordered = [...rows].sort((a, b) => {
+      const scoreDiff = (this.persistedTrustScore(b.trust_score) ?? -1) - (this.persistedTrustScore(a.trust_score) ?? -1);
+      if (scoreDiff !== 0) return scoreDiff;
+      const helpDiff = Number(b.help_count || 0) - Number(a.help_count || 0);
+      if (helpDiff !== 0) return helpDiff;
+      const ratingDiff = Number(b.avg_rating || 0) - Number(a.avg_rating || 0);
+      if (ratingDiff !== 0) return ratingDiff;
+      return String(a.anonymous_id || '').localeCompare(String(b.anonymous_id || ''));
+    });
+
+    let position = 0;
+    let rank = 0;
+    let previousScore = null;
+    return ordered.map(row => {
+      position++;
+      const score = this.persistedTrustScore(row.trust_score);
+      if (previousScore === null || score !== previousScore) {
+        rank = position;
+        previousScore = score;
+      }
+      const publicRow = { ...row };
+      delete publicRow.user_id;
+      delete publicRow.profile_id;
+      delete publicRow.trust_score;
+      return {
+        ...publicRow,
+        department: this.normalizeDepartment(row.department),
+        help_count: Number(row.help_count || 0),
+        avg_rating: row.avg_rating === null || row.avg_rating === undefined ? 0 : Number(row.avg_rating),
+        rating_count: Number(row.rating_count || 0),
+        trust_score: score,
+        badge_tier: this.getBadgeTier(score),
+        rank_position: rank,
+      };
+    });
   }
 
   async getLeaderboard(department = null, requestedMonth = null) {
@@ -227,64 +384,37 @@ class TrustService {
       const AppError = require('../../utils/AppError');
       throw AppError.badRequest('Month must use the YYYY-MM format.');
     }
+    const canonicalDepartment = department ? this.normalizeDepartment(department) : null;
 
+    // Stored monthly snapshots are the historical source of truth for a month.
     let sql = 'SELECT * FROM monthly_leaderboard WHERE month_year = ?';
     const params = [monthYear];
-
     if (department) {
-      sql += ' AND department = ?';
+      sql += ' AND LOWER(TRIM(department)) = LOWER(TRIM(?))';
       params.push(department);
     }
+    sql += ' ORDER BY trust_score DESC, help_count DESC, avg_rating DESC, anonymous_id ASC LIMIT 100';
+    const [storedRows] = await query(sql, params);
 
-    sql += ' ORDER BY rank_position ASC LIMIT 100';
-    const [rows] = await query(sql, params);
-
-    // If no stored data at all, fallback to a live query
-    if (rows.length === 0) {
-      let liveSql = `
-        SELECT 
-          p.anonymous_id,
-          COALESCE(p.department, 'Unassigned') AS department,
-          p.trust_score,
-          COUNT(ar.id) as help_count,
-          COALESCE(AVG(f.rating), 0) as avg_rating,
-          ROW_NUMBER() OVER (${department ? 'ORDER BY COUNT(ar.id) DESC, AVG(f.rating) DESC' : 'PARTITION BY p.department ORDER BY COUNT(ar.id) DESC, AVG(f.rating) DESC'}) as rank_position
-        FROM users u
-        JOIN profiles p ON u.id = p.user_id
-        LEFT JOIN academic_requests ar ON ar.matched_helper_id = u.id
-          AND ar.status = 'resolved'
-          AND DATE_FORMAT(ar.resolved_at, '%Y-%m') = ?
-        LEFT JOIN feedback f ON f.to_user = u.id
-          AND DATE_FORMAT(f.created_at, '%Y-%m') = ?
-        WHERE u.role = 'student'
-          AND (u.deletion_scheduled_at IS NULL OR u.deletion_scheduled_at > NOW())
-      `;
-      const liveParams = [monthYear, monthYear];
-      if (department) {
-        liveSql += ' AND p.department = ?';
-        liveParams.push(department);
+    if (storedRows.length > 0) {
+      const rows = storedRows.map(row => ({ ...row, department: this.normalizeDepartment(row.department) }));
+      if (canonicalDepartment) {
+        return this.formatLeaderboardRows(rows.filter(row => row.department === canonicalDepartment));
       }
-      liveSql += ` GROUP BY u.id, p.anonymous_id, p.department, p.trust_score
-        HAVING help_count > 0
-        ORDER BY ${department ? '' : 'p.department, '}help_count DESC, avg_rating DESC
-        LIMIT 100`;
-      const [liveRows] = await query(liveSql, liveParams);
-      // Assign rank_position manually per dept
-      const deptRanks = {};
-      return liveRows.map(row => {
-        const dept = row.department;
-        deptRanks[dept] = (deptRanks[dept] || 0) + 1;
-        const { trust_score: score, ...publicRow } = row;
-        delete publicRow.user_id;
-        return { ...publicRow, badge_tier: this.getBadgeTier(Number(score ?? 50)), rank_position: deptRanks[dept] };
-      });
+      return this.formatLeaderboardRows(rows);
     }
 
-    return rows.map(row => {
-      const { trust_score: score, ...publicRow } = row;
-      delete publicRow.user_id;
-      return { ...publicRow, badge_tier: this.getBadgeTier(Number(score ?? 50)) };
-    });
+    // No snapshot exists for the requested month. Only the current month may be
+    // derived live; historical months must not silently mix current scores.
+    if (monthYear !== currentMonth) {
+      return [];
+    }
+
+    const { sql: liveSql, params: liveParams } = this.buildLeaderboardAggregateQuery(monthYear, canonicalDepartment);
+    const [rawLiveRows] = await query(liveSql, liveParams);
+    const liveRows = this.dedupeEligibleStudents(rawLiveRows)
+      .filter(row => !canonicalDepartment || this.normalizeDepartment(row.department) === canonicalDepartment);
+    return this.formatLeaderboardRows(liveRows);
   }
 
   async getUserBadge(userId) {

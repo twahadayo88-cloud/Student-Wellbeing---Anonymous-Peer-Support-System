@@ -63,6 +63,7 @@ export default function Sidebar({ incomingCount = 0 }) {
   const links = isDepartmentAdmin
     ? [
         { to: '/admin', label: 'Department Admin', icon: ShieldIcon },
+        { to: '/complaint-review', label: 'Escalated Complaints', icon: AlertIcon },
       ]
     : isAdmin
     ? [

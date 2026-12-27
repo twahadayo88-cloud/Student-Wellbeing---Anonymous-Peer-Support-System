@@ -43,16 +43,19 @@ async function ensureChatTablesExist() {
   await query(`
     CREATE TABLE IF NOT EXISTS chat_messages (
       id INT AUTO_INCREMENT PRIMARY KEY,
-      sender_id INT NOT NULL,
-      receiver_id INT NOT NULL,
+      sender_id INT NULL,
+      receiver_id INT NULL,
       message TEXT NOT NULL,
       chat_mode VARCHAR(50) DEFAULT 'chat_only',
       is_flagged BOOLEAN DEFAULT FALSE,
       seen_at DATETIME NULL,
       expires_at DATETIME NULL,
+      is_deleted BOOLEAN DEFAULT FALSE,
+      delivered_at DATETIME NULL,
+      is_broadcast BOOLEAN DEFAULT FALSE,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE,
-      FOREIGN KEY (receiver_id) REFERENCES users(id) ON DELETE CASCADE,
+      FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE SET NULL,
+      FOREIGN KEY (receiver_id) REFERENCES users(id) ON DELETE SET NULL,
       INDEX idx_chat_sender (sender_id),
       INDEX idx_chat_receiver (receiver_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -73,12 +76,22 @@ async function ensureChatTablesExist() {
   await query(`
     CREATE TABLE IF NOT EXISTS reports (
       id INT AUTO_INCREMENT PRIMARY KEY,
-      reporter_id INT NOT NULL,
-      reported_id INT NOT NULL,
+      reporter_id INT NULL,
+      reported_id INT NULL,
       reason TEXT,
+      evidence_ref VARCHAR(255) NULL,
+      category ENUM('harassment','abusive_language','academic_dispute','privacy_violation','spam_scam','spam_or_scam','other') NOT NULL DEFAULT 'other',
+      status ENUM('open','under_review','escalated','resolved','rejected','dismissed') NOT NULL DEFAULT 'open',
+      level TINYINT NOT NULL DEFAULT 1,
+      priority ENUM('normal','high') NOT NULL DEFAULT 'normal',
+      is_flagged TINYINT(1) NOT NULL DEFAULT 0,
+      assigned_to INT NULL,
+      faculty_note TEXT NULL,
+      resolved_at DATETIME NULL,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-      FOREIGN KEY (reporter_id) REFERENCES users(id) ON DELETE CASCADE,
-      FOREIGN KEY (reported_id) REFERENCES users(id) ON DELETE CASCADE
+      FOREIGN KEY (reporter_id) REFERENCES users(id) ON DELETE SET NULL,
+      FOREIGN KEY (reported_id) REFERENCES users(id) ON DELETE SET NULL,
+      FOREIGN KEY (assigned_to) REFERENCES users(id) ON DELETE SET NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
   `);
 
@@ -120,10 +133,19 @@ async function storeMessage(senderId, receiverId, message, isFlagged, chatMode =
 }
 
 async function markMessageSeen(messageId, receiverId) {
-  await query(
+  const [result] = await query(
     'UPDATE chat_messages SET seen_at = NOW() WHERE id = ? AND receiver_id = ? AND seen_at IS NULL',
     [messageId, receiverId]
   );
+  if (result.affectedRows !== 1) return null;
+  const [rows] = await query(
+    `SELECT p.anonymous_id
+     FROM chat_messages m
+     JOIN profiles p ON p.user_id = m.sender_id
+     WHERE m.id = ?`,
+    [messageId]
+  );
+  return rows.length ? rows[0].anonymous_id : null;
 }
 
 async function getUserConversations(userId) {

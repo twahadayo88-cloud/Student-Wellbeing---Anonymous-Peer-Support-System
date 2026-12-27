@@ -63,6 +63,8 @@ communicationService.getUserIdByAnonymousId = async () => null;
 communicationService.getUserRoleById = async () => 'student';
 communicationService.checkIfBlocked = async () => false;
 communicationService.storeMessage = async () => { counters.storedMessages += 1; return 100; };
+communicationService.markMessageSeen = async (messageId, receiverId) =>
+  messageId === 100 && receiverId === 7 ? 'Peer#1001' : null;
 communicationService.storeBroadcast = async (userId, department, message, role) => {
   counters.storedBroadcasts += 1;
   counters.broadcasts.push({ userId, department, message, role });
@@ -177,4 +179,23 @@ test('faculty use their profile department and global admins may target another 
     fakeServer.relays.filter(event => event.event === 'system_broadcast').slice(-2).map(event => event.room),
     ['dept_ee', 'dept_ee']
   );
+});
+
+test('message_seen emits only to the stored sender and ignores a client sender room', async () => {
+  const readRelaysBefore = fakeServer.relays.filter(event => event.event === 'message_read').length;
+  await socket.handlers.message_seen({
+    message_id: 100,
+    sender_anonymous_id: 'FORGED#9999',
+  });
+  const readRelays = fakeServer.relays.filter(event => event.event === 'message_read');
+
+  assert.equal(readRelays.length, readRelaysBefore + 1);
+  assert.equal(readRelays.at(-1).room, 'Peer#1001');
+  assert.notEqual(readRelays.at(-1).room, 'FORGED#9999');
+
+  await socket.handlers.message_seen({
+    message_id: 999,
+    sender_anonymous_id: 'FORGED#9999',
+  });
+  assert.equal(fakeServer.relays.filter(event => event.event === 'message_read').length, readRelaysBefore + 1);
 });

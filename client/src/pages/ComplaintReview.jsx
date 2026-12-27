@@ -51,7 +51,9 @@ export default function ComplaintReview() {
   const { user } = useAuth();
   const shouldReduceMotion = useReducedMotion();
   const isFaculty = user?.role === 'faculty';
-  const isHigherAuthority = user?.role === 'admin' || user?.role === 'super_admin';
+  const isDepartmentAdmin = user?.role === 'department_admin';
+  const isHigherAuthority = user?.role === 'admin' || isDepartmentAdmin || user?.role === 'super_admin';
+  const canManageIdentityReveal = user?.role === 'admin' || user?.role === 'super_admin';
 
   const [complaints, setComplaints] = useState([]);
   const [pendingReveals, setPendingReveals] = useState([]);
@@ -99,7 +101,9 @@ export default function ComplaintReview() {
       } else if (isHigherAuthority) {
         const [complaintResponse, revealResponse, historyResponse] = await Promise.all([
           api.get('/complaints/admin/escalated'),
-          api.get('/complaints/admin/reveal-pending'),
+          canManageIdentityReveal
+            ? api.get('/complaints/admin/reveal-pending')
+            : Promise.resolve({ data: { data: [] } }),
           api.get('/complaints/admin/history'),
         ]);
         setComplaints(complaintResponse.data.data || []);
@@ -111,7 +115,7 @@ export default function ComplaintReview() {
     } finally {
       setLoading(false);
     }
-  }, [isFaculty, isHigherAuthority]);
+  }, [isFaculty, isHigherAuthority, canManageIdentityReveal]);
 
   useEffect(() => {
     load();
@@ -231,7 +235,7 @@ export default function ComplaintReview() {
             </motion.div>
           )}
 
-          {isHigherAuthority && revealedIdentity && (
+          {canManageIdentityReveal && revealedIdentity && (
             <motion.div key="revealed-identity" {...revealMotion} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-mist-500/30 bg-mist-500/10 p-4 text-sm text-mist-900 dark:text-mist-200">
               <div>
                 <p className="font-bold">Approved Identity Reveal{revealedIdentity.complaint_id ? ` · Case #${revealedIdentity.complaint_id}` : ''}</p>
@@ -244,7 +248,7 @@ export default function ComplaintReview() {
           )}
           </AnimatePresence>
 
-          {isHigherAuthority && pendingReveals.length > 0 && (
+          {canManageIdentityReveal && pendingReveals.length > 0 && (
             <motion.section {...revealMotion} className="space-y-3">
               <h2 className="text-sm font-bold uppercase tracking-wider text-mist-700 dark:text-mist-300">Pending Identity Approvals</h2>
               {pendingReveals.map(item => (
@@ -365,7 +369,7 @@ export default function ComplaintReview() {
                         <button type="button" onClick={() => resolve(item.id, 'reject')} className="btn-secondary text-xs inline-flex items-center gap-2">
                           <X className="h-3.5 w-3.5 text-soot-600" /> Reject
                         </button>
-                        {item.reported_anonymous_id && (
+                        {canManageIdentityReveal && item.reported_anonymous_id && (
                           <button
                             type="button"
                             onClick={() => requestReveal(item.id)}
@@ -382,7 +386,7 @@ export default function ComplaintReview() {
                     )}
                   </div>
 
-                  {isHigherAuthority && item.reported_anonymous_id && (
+                  {canManageIdentityReveal && item.reported_anonymous_id && (
                     <textarea
                       rows={2}
                       maxLength={1000}

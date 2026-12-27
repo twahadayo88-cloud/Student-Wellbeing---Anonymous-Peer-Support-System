@@ -1,7 +1,7 @@
 const academicService = require('./academic.service');
 const asyncHandler = require('../../utils/asyncHandler');
 const AppError = require('../../utils/AppError');
-const { query } = require('../../config/db.config');
+const { pool, query } = require('../../config/db.config');
 const safetyService = require('../safety/safety.service');
 
 /**
@@ -157,42 +157,81 @@ const getAdminQueue = asyncHandler(async (req, res) => {
 
 const adminApprove = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const [result] = await query(
-    "UPDATE academic_requests SET ai_moderation_status = 'clean', appeal_status = IF(appeal_status = 'pending', 'approved', appeal_status) WHERE id = ?",
-    [id]
-  );
-  await query("UPDATE request_appeals SET status = 'approved', reviewed_by = ?, reviewed_at = NOW() WHERE request_id = ? AND status = 'pending'", [req.user.user_id, id]);
-  await query("UPDATE moderation_queue SET status = 'approved', reviewed_by = ?, reviewed_at = NOW() WHERE content_type = 'academic_request' AND content_id = ? AND status = 'pending'", [req.user.user_id, id]);
-  if (result.affectedRows) await academicService._offerToNextHelper(id);
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [requests] = await connection.execute(
+      'SELECT id FROM academic_requests WHERE id = ? FOR UPDATE',
+      [id]
+    );
+    if (!requests.length) throw AppError.notFound('Academic request not found.');
+    const [result] = await connection.execute(
+      "UPDATE academic_requests SET ai_moderation_status = 'clean', appeal_status = IF(appeal_status = 'pending', 'approved', appeal_status) WHERE id = ?",
+      [id]
+    );
+    await connection.execute(
+      "UPDATE request_appeals SET status = 'approved', reviewed_by = ?, reviewed_at = NOW() WHERE request_id = ? AND status = 'pending'",
+      [req.user.user_id, id]
+    );
+    await connection.execute(
+      "UPDATE moderation_queue SET status = 'approved', reviewed_by = ?, reviewed_at = NOW() WHERE content_type = 'academic_request' AND content_id = ? AND status = 'pending'",
+      [req.user.user_id, id]
+    );
+    await connection.commit();
+    if (result.affectedRows) await academicService._offerToNextHelper(id);
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
   res.status(200).json({ success: true, message: 'Request approved' });
 });
 
 const adminReject = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const [[request]] = await query(
-    `SELECT ar.user_id, COALESCE(mq.ai_severity, 'MEDIUM') AS ai_severity
-     FROM academic_requests ar
-     LEFT JOIN moderation_queue mq
-       ON mq.content_type = 'academic_request' AND mq.content_id = ar.id
-     WHERE ar.id = ?
-     ORDER BY mq.created_at DESC
-     LIMIT 1`,
-    [id]
-  );
-  await query(
-    "UPDATE academic_requests SET ai_moderation_status = 'rejected', appeal_status = IF(appeal_status = 'pending', 'rejected', appeal_status) WHERE id = ?",
-    [id]
-  );
-  await query("UPDATE request_appeals SET status = 'rejected', reviewed_by = ?, reviewed_at = NOW() WHERE request_id = ? AND status = 'pending'", [req.user.user_id, id]);
-  await query("UPDATE moderation_queue SET status = 'rejected', reviewed_by = ?, reviewed_at = NOW() WHERE content_type = 'academic_request' AND content_id = ? AND status = 'pending'", [req.user.user_id, id]);
-  if (request) {
-    await safetyService.addViolationRecord(
-      request.user_id,
-      'academic_request_violation',
-      request.ai_severity,
-      Number(id)
+  let request = null;
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [[requestRow]] = await connection.execute(
+      `SELECT ar.user_id, COALESCE(mq.ai_severity, 'MEDIUM') AS ai_severity
+       FROM academic_requests ar
+       LEFT JOIN moderation_queue mq
+         ON mq.content_type = 'academic_request' AND mq.content_id = ar.id
+       WHERE ar.id = ?
+       ORDER BY mq.created_at DESC
+       LIMIT 1
+       FOR UPDATE`,
+      [id]
     );
+    if (!requestRow) throw AppError.notFound('Academic request not found.');
+    request = requestRow;
+    await connection.execute(
+      "UPDATE academic_requests SET ai_moderation_status = 'rejected', appeal_status = IF(appeal_status = 'pending', 'rejected', appeal_status) WHERE id = ?",
+      [id]
+    );
+    await connection.execute(
+      "UPDATE request_appeals SET status = 'rejected', reviewed_by = ?, reviewed_at = NOW() WHERE request_id = ? AND status = 'pending'",
+      [req.user.user_id, id]
+    );
+    await connection.execute(
+      "UPDATE moderation_queue SET status = 'rejected', reviewed_by = ?, reviewed_at = NOW() WHERE content_type = 'academic_request' AND content_id = ? AND status = 'pending'",
+      [req.user.user_id, id]
+    );
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
   }
+  await safetyService.addViolationRecord(
+    request.user_id,
+    'academic_request_violation',
+    request.ai_severity,
+    Number(id)
+  );
   res.status(200).json({ success: true, message: 'Request rejected' });
 });
 

@@ -74,10 +74,14 @@ export function AuthProvider({ children }) {
     sessionStorage.setItem('pb_user', JSON.stringify(safeUser));
   }, []);
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
     const activeToken = sessionStorage.getItem('pb_token');
     if (activeToken) {
-      api.post('/auth/logout').catch(() => {});
+      try {
+        await api.post('/auth/logout');
+      } catch {
+        // Local session cleanup must still complete when logout revocation is unavailable.
+      }
     }
     setUser(null);
     setToken(null);

@@ -65,6 +65,7 @@ export default function Navbar() {
   const authenticatedLinks = isDepartmentAdmin
     ? [
       { to: '/admin', label: 'Department Admin', id: 'nav-admin', icon: ShieldIcon },
+      { to: '/complaint-review', label: 'Escalated', id: 'nav-complaint-review', icon: AlertIcon },
     ]
     : isAdmin
       ? [

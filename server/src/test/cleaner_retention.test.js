@@ -6,6 +6,20 @@ process.env.DB_USER = process.env.DB_USER || 'root';
 process.env.DB_NAME = process.env.DB_NAME || 'peerbridge';
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret';
 
+const loggerModuleId = require.resolve('../utils/logger');
+require.cache[loggerModuleId] = {
+  id: loggerModuleId,
+  filename: loggerModuleId,
+  loaded: true,
+  exports: {
+    info() {},
+    warn() {},
+    error() {},
+    debug() {},
+    audit() {},
+  },
+};
+
 const dbConfig = require('../config/db.config');
 const queryCalls = [];
 dbConfig.query = async (sql, params = []) => {
@@ -57,6 +71,12 @@ test('scheduled account purge scrubs identities while retaining flagged queue ev
   const deleteUser = transactionCalls.findIndex(call =>
     call.sql.startsWith('DELETE FROM users')
   );
+  const scrubReporterComplaint = transactionCalls.find(call =>
+    call.sql.startsWith('UPDATE reports') && call.sql.includes('reporter_id = NULL')
+  );
+  const scrubReportedComplaint = transactionCalls.find(call =>
+    call.sql.startsWith('UPDATE reports') && call.sql.includes('reported_id = NULL')
+  );
 
   assert.ok(deleteUnflaggedMessages >= 0);
   assert.ok(detachFlaggedMessages > deleteUnflaggedMessages);
@@ -66,6 +86,16 @@ test('scheduled account purge scrubs identities while retaining flagged queue ev
   assert.match(transactionCalls[preserveQueueEvidence].sql, /anonymous_id = NULL/);
   assert.doesNotMatch(transactionCalls[preserveQueueEvidence].sql, /content_text = NULL/);
   assert.deepEqual(transactionCalls[deleteUnflaggedMessages].params, [17, 17]);
+  assert.ok(scrubReporterComplaint);
+  assert.ok(scrubReportedComplaint);
+  assert.deepEqual(scrubReporterComplaint.params, [17]);
+  assert.deepEqual(scrubReportedComplaint.params, [17]);
+  assert.ok(transactionCalls.some(call =>
+    call.sql.startsWith('UPDATE escalation_records')
+  ));
+  assert.ok(transactionCalls.some(call =>
+    call.sql.startsWith('UPDATE violation_history')
+  ));
 });
 
 test('closed flagged evidence is retained until review closure plus 30 days', async () => {
@@ -77,4 +107,35 @@ test('closed flagged evidence is retained until review closure plus 30 days', as
   assert.match(queryCalls[1].sql, /r\.resolved_at <= DATE_SUB\(NOW\(\), INTERVAL 30 DAY\)/);
   assert.match(queryCalls[3].sql, /reviewed_at <= DATE_SUB\(NOW\(\), INTERVAL 30 DAY\)/);
   assert.doesNotMatch(queryCalls[3].sql, /created_at < DATE_SUB\(NOW\(\), INTERVAL 6 MONTH\)/);
+});
+
+test('purge rollback is invoked when a deletion step fails', async () => {
+  let rolledBack = false;
+  const originalGetConnection = dbConfig.pool.getConnection;
+  dbConfig.pool.getConnection = async () => ({
+    beginTransaction: async () => {},
+    execute: async (sql) => {
+      const normalized = sql.replace(/\s+/g, ' ').trim();
+      if (normalized.startsWith('SELECT id FROM users WHERE id = ?')) {
+        return [[{ id: 17 }]];
+      }
+      if (normalized.startsWith('UPDATE reports') && normalized.includes('reporter_id = NULL')) {
+        throw new Error('Simulated report update failure');
+      }
+      return [{ affectedRows: 1 }];
+    },
+    commit: async () => {},
+    rollback: async () => { rolledBack = true; },
+    release: () => {},
+  });
+
+  try {
+    await assert.rejects(
+      cleaner.purgeScheduledAccount(17),
+      /Simulated report update failure/
+    );
+    assert.equal(rolledBack, true);
+  } finally {
+    dbConfig.pool.getConnection = originalGetConnection;
+  }
 });

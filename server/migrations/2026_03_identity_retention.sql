@@ -20,8 +20,24 @@ ALTER TABLE chat_messages
   ADD CONSTRAINT chat_messages_ibfk_2
     FOREIGN KEY (receiver_id) REFERENCES users(id) ON DELETE SET NULL;
 
+ALTER TABLE chat_messages
+  ADD COLUMN is_deleted TINYINT(1) NULL DEFAULT 0,
+  ADD COLUMN delivered_at DATETIME NULL;
+
 ALTER TABLE moderation_queue
   MODIFY user_id INT NULL,
   DROP FOREIGN KEY moderation_queue_ibfk_1,
   ADD CONSTRAINT moderation_queue_ibfk_1
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL;
+
+ALTER TABLE escalation_records
+  MODIFY user_id INT NULL,
+  DROP FOREIGN KEY escalation_records_ibfk_1,
+  ADD CONSTRAINT escalation_records_ibfk_1
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL;
+
+ALTER TABLE violation_history
+  MODIFY user_id INT NULL,
+  DROP FOREIGN KEY violation_history_ibfk_1,
+  ADD CONSTRAINT violation_history_ibfk_1
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL;

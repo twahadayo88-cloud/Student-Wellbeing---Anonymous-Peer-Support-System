@@ -239,10 +239,12 @@ function initSocket(httpServer) {
 
     // 2. Read Receipts
     socket.on('message_seen', async (data) => {
-      const { message_id, sender_anonymous_id } = data;
+      const { message_id } = data;
       try {
-        await communicationService.markMessageSeen(message_id, socket.userId);
-        io.to(sender_anonymous_id).emit('message_read', { message_id, seen_at: new Date() });
+        const senderAnonymousId = await communicationService.markMessageSeen(message_id, socket.userId);
+        if (senderAnonymousId) {
+          io.to(senderAnonymousId).emit('message_read', { message_id, seen_at: new Date() });
+        }
       } catch (err) {
         logger.error('Failed to mark message seen', { error: err.message });
       }

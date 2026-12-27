@@ -44,7 +44,8 @@ async function purgeScheduledAccount(userId) {
       `UPDATE complaint_history
        SET actor_id = NULL,
            details = JSON_REMOVE(details, '$.faculty_id', '$.reviewer_id', '$.user_id',
-             '$.reporter_id', '$.reported_id', '$.assigned_to')
+             '$.reporter_id', '$.reported_id', '$.assigned_to', '$.evidence_ref',
+             '$.reason', '$.faculty_note', '$.justification', '$.email', '$.ip')
        WHERE actor_id = ?
           OR JSON_EXTRACT(details, '$.faculty_id') = ?
           OR JSON_EXTRACT(details, '$.reviewer_id') = ?
@@ -55,18 +56,46 @@ async function purgeScheduledAccount(userId) {
       [userId, userId, userId, userId, userId, userId, userId]
     );
     await connection.execute(
-      'UPDATE reports SET reporter_id = NULL WHERE reporter_id = ?',
+      `UPDATE reports
+       SET reporter_id = NULL,
+           reason = '[Complaint details redacted after account deletion]',
+           evidence_ref = NULL,
+           faculty_note = NULL
+       WHERE reporter_id = ?`,
       [userId]
     );
     await connection.execute(
-      'UPDATE reports SET reported_id = NULL WHERE reported_id = ?',
+      `UPDATE reports
+       SET reported_id = NULL,
+           reason = '[Complaint details redacted after account deletion]',
+           evidence_ref = NULL,
+           faculty_note = NULL
+       WHERE reported_id = ?`,
+      [userId]
+    );
+    await connection.execute(
+      'UPDATE escalation_records SET user_id = NULL, anonymous_id = NULL, reason = ? WHERE user_id = ?',
+      ['[Escalation evidence redacted after account deletion]', userId]
+    );
+    await connection.execute(
+      'UPDATE escalation_records SET actioned_by = NULL, secondary_approval_by = NULL WHERE actioned_by = ? OR secondary_approval_by = ?',
+      [userId, userId]
+    );
+    await connection.execute(
+      'UPDATE violation_history SET user_id = NULL, source_key = NULL, justification = NULL WHERE user_id = ?',
+      [userId]
+    );
+    await connection.execute(
+      'UPDATE violation_history SET reviewed_by = NULL WHERE reviewed_by = ?',
       [userId]
     );
     await connection.execute(
       `UPDATE audit_logs
        SET user_id = NULL,
            target_id = IF(target_type = 'user' AND target_id = ?, NULL, target_id),
-           details = JSON_REMOVE(details, '$.email', '$.ip', '$.user_id', '$.target_user_id')
+           details = JSON_REMOVE(details, '$.email', '$.ip', '$.user_id', '$.target_user_id',
+             '$.reporter_id', '$.reported_id', '$.evidence_ref', '$.reason',
+             '$.faculty_note', '$.justification')
        WHERE user_id = ? OR (target_type = 'user' AND target_id = ?)`,
       [String(userId), userId, String(userId)]
     );

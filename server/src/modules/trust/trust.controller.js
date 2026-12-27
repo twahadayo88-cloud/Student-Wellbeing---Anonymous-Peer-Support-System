@@ -1,13 +1,34 @@
 const trustService = require('./trust.service');
 const asyncHandler = require('../../utils/asyncHandler');
+const { query } = require('../../config/db.config');
+const AppError = require('../../utils/AppError');
 
 /**
  * Get Monthly Leaderboard
  */
 const getLeaderboard = asyncHandler(async (req, res) => {
-  const department = req.user.role === 'department_admin'
-    ? req.departmentScope
-    : req.query.department;
+  let department;
+  if (req.user.role === 'student') {
+    const [profiles] = await query(
+      `SELECT department
+       FROM profiles
+       WHERE user_id = ?
+       ORDER BY (department IS NULL OR TRIM(department) = '') ASC, id ASC
+       LIMIT 1`,
+      [req.user.user_id]
+    );
+    department = typeof profiles[0]?.department === 'string'
+      ? profiles[0].department.trim()
+      : '';
+    if (!department) {
+      throw AppError.forbidden('Your profile must have an assigned department to view the leaderboard.');
+    }
+  } else if (req.user.role === 'department_admin') {
+    department = req.departmentScope;
+  } else {
+    department = req.query.department;
+  }
+
   const requestedMonth = req.query.month === undefined
     ? null
     : String(req.query.month).trim();

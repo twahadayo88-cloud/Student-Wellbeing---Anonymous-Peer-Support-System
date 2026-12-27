@@ -71,6 +71,8 @@ CREATE TABLE IF NOT EXISTS feedback (
 ALTER TABLE chat_messages ADD COLUMN is_broadcast BOOLEAN DEFAULT FALSE;
 ALTER TABLE chat_messages ADD COLUMN chat_mode ENUM('chat_only', 'study_group', 'campus_meeting') DEFAULT 'chat_only';
 ALTER TABLE chat_messages ADD COLUMN expires_at DATETIME NULL;
+ALTER TABLE chat_messages ADD COLUMN is_deleted BOOLEAN DEFAULT FALSE;
+ALTER TABLE chat_messages ADD COLUMN delivered_at DATETIME NULL;
 
 
 

@@ -76,7 +76,7 @@ function AppRouter() {
       <Route
         path="/complaint-review"
         element={
-          <PrivateRoute roles={['faculty', 'admin', 'super_admin']}>
+          <PrivateRoute roles={['faculty', 'admin', 'department_admin', 'super_admin']}>
             <PageWrapper><ComplaintReview /></PageWrapper>
           </PrivateRoute>
         }

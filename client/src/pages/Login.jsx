@@ -39,7 +39,7 @@ export default function Login() {
       if (response.data.success) {
         const { user, token } = response.data.data;
         login(user, token);
-        if (user.role === 'admin' || user.role === 'super_admin') {
+        if (user.role === 'admin' || user.role === 'department_admin' || user.role === 'super_admin') {
           navigate('/admin');
         } else {
           navigate('/dashboard');
